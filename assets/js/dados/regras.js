@@ -1,4 +1,5 @@
 import { ACOES, ANOS, EXECUCAO_SIAFIC, IPOFS, PROJETOS } from "./seed.js";
+import { categoriaDaEntrega } from "./categorias-entrega.js";
 import {
   acoesDaEntrega,
   acoesDoIpof,
@@ -39,6 +40,8 @@ const COMPORTAMENTOS = [
 const TERRITORIO_LABEL = {
   estadual: "Abrang\xEAncia estadual",
   territorializavel: "Territorializ\xE1vel",
+  regional: "Regional",
+  municipal: "Municipal",
   nao_territorializavel: "N\xE3o territorializ\xE1vel"
 };
 function podeEditar(status) {
@@ -89,6 +92,24 @@ function descompassoProjeto(state, projetoId) {
 }
 function pendenciasEntrega(state, e) {
   const p = [];
+  // DOT (Especificação do SIPLAM 3.0): categoria, campos da categoria, subentregas, cesta e marcos.
+  const cat = categoriaDaEntrega(e);
+  if (!cat) p.push({ nivel: "impeditivo", campo: "categoria", texto: "Categoria da Entrega não escolhida", entregaId: e.id });
+  else {
+    const faltam = cat.campos.filter((c) => !String(e.atributos?.[c.id] ?? "").trim());
+    if (faltam.length)
+      p.push({ nivel: "impeditivo", campo: "categoria", texto: `Informações da categoria pendentes: ${faltam.map((c) => c.rotulo).join(", ")}`, entregaId: e.id });
+    const subs = e.subentregas ?? [];
+    if (cat.subentregas === "obrigatoria" && subs.length === 0)
+      p.push({ nivel: "impeditivo", campo: "subentregas", texto: "A categoria exige ao menos uma Subentrega (cada obra ou trecho)", entregaId: e.id });
+    if (cat.cesta === "obrigatoria" && (e.cesta ?? []).length === 0)
+      p.push({ nivel: "impeditivo", campo: "cesta", texto: "A categoria exige ao menos um item na Cesta de Produtividade", entregaId: e.id });
+  }
+  if (e.exigeOrcamento === false) {
+    const soma = (e.marcos ?? []).reduce((t, m) => t + (Number(m.peso) || 0), 0);
+    if (!(e.marcos ?? []).length) p.push({ nivel: "impeditivo", campo: "orcamento", texto: "Entrega sem orçamento próprio exige cronograma de marcos físicos", entregaId: e.id });
+    else if (soma !== 100) p.push({ nivel: "impeditivo", campo: "orcamento", texto: `Os pesos dos marcos somam ${soma}% — devem somar 100%`, entregaId: e.id });
+  }
   if (!e.nome.trim()) p.push({ nivel: "impeditivo", campo: "nome", texto: "Nome da Entrega n\xE3o informado", entregaId: e.id });
   if (!e.unidadeMedida) p.push({ nivel: "impeditivo", campo: "unidade", texto: "Unidade de medida n\xE3o informada", entregaId: e.id });
   const faltando = ANOS.filter((a) => e.metas[a] === null || e.metas[a] === void 0);
@@ -112,7 +133,9 @@ function pendenciasEntrega(state, e) {
     });
   if (!e.territorio.tipo)
     p.push({ nivel: "impeditivo", campo: "territorio", texto: "Rela\xE7\xE3o com o territ\xF3rio n\xE3o informada", entregaId: e.id });
-  else if (e.territorio.tipo === "territorializavel" && e.territorio.regioes.length === 0)
+  else if (e.territorio.tipo === "municipal" && (e.territorio.municipios ?? []).length === 0 && !(e.subentregas ?? []).length)
+    p.push({ nivel: "impeditivo", campo: "territorio", texto: "Nenhum município informado", entregaId: e.id });
+  else if ((e.territorio.tipo === "territorializavel" || e.territorio.tipo === "regional") && e.territorio.regioes.length === 0)
     p.push({ nivel: "impeditivo", campo: "territorio", texto: "Distribui\xE7\xE3o territorial pendente", entregaId: e.id });
   if (!e.metodoComprovacao.trim())
     p.push({ nivel: "alerta", campo: "comprovacao", texto: "M\xE9todo de comprova\xE7\xE3o n\xE3o informado", entregaId: e.id });
@@ -121,7 +144,9 @@ function pendenciasEntrega(state, e) {
     p.push({ nivel: "informacao", campo: "projetos", texto: `${projs} Projeto(s) GOMAP associado(s)`, entregaId: e.id });
   const acoes = acoesDaEntrega(state, e.id);
   const financeiro = recursosDaEntrega(state, e.id);
-  if (acoes.length === 0)
+  if (acoes.length === 0 && e.exigeOrcamento === false)
+    p.push({ nivel: "informacao", campo: "orcamento", texto: "Entrega sem orçamento próprio — acompanhada pelos marcos físicos", entregaId: e.id });
+  else if (acoes.length === 0)
     p.push({
       nivel: "alerta",
       campo: "orcamento",

@@ -28,6 +28,50 @@ import { acoesDoOrgao, acoesDaEntrega, linhasDaEntrega, totalDaAcao } from "../d
 import { montarShell, barraTitulo, somenteLeitura } from "../shell.js";
 import { chip, esc, secao, faixaIndicadores } from "../ui.js";
 import { quadroFinanceiro, listaPendencias, chipsPendencias } from "../ui-financeiro.js";
+import {
+    CATEGORIAS_ENTREGA,
+    categoriaDaEntrega,
+    ESCOPOS,
+    ESTAGIOS_OBRA,
+    TIPOS_METRICA,
+    AGREGACOES,
+    MUNICIPIOS,
+    regiaoDoMunicipio,
+} from "../dados/categorias-entrega.js";
+
+/*
+ * DOT — Especificação Técnica e Metodológica do SIPLAM 3.0. A Entrega passa a nascer de uma das 13 categorias, que
+ * define o formulário (campos próprios), as duas medidas, os escopos territoriais, as Subentregas e a Cesta.
+ */
+const opcoes = (lista, atual) =>
+    `<option value="">Selecione</option>${lista.map((o) => `<option${o === atual ? " selected" : ""}>${esc(o)}</option>`).join("")}`;
+
+/** Com Subentregas, a meta da Entrega-pai é a soma delas (RN-03): por ano previsto de conclusão. */
+function metasDasSubentregas(e, cat) {
+    const subs = e.subentregas ?? [];
+    const metas = {};
+    const metas2 = {};
+    for (const a of ANOS) {
+        const doAno = subs.filter((x) => String(x.ano) === String(a));
+        metas[a] = cat?.obra ? doAno.length : doAno.reduce((t, x) => t + (Number(x.meta) || 0), 0);
+        metas2[a] = cat?.obra ? doAno.reduce((t, x) => t + (Number(x.meta) || 0), 0) : e.metas2?.[a] ?? null;
+    }
+    const regioes = [...new Set(subs.map((x) => regiaoDoMunicipio(x.municipio) || x.regiao).filter(Boolean))];
+    const municipios = [...new Set(subs.map((x) => x.municipio).filter(Boolean))];
+    return { metas, metas2, regioes, municipios };
+}
+
+/** Grava as Subentregas e refaz o que deriva delas: metas e território da Entrega-pai. */
+function gravarSubentregas(entrega, subentregas) {
+    const cat = categoriaDaEntrega(entrega);
+    const r = metasDasSubentregas({ ...entrega, subentregas }, cat);
+    updEntrega(entrega.id, {
+        subentregas,
+        metas: r.metas,
+        metas2: r.metas2,
+        territorio: { ...entrega.territorio, regioes: r.regioes, municipios: r.municipios },
+    });
+}
 
 const { estado } = montarShell();
 const id = new URLSearchParams(location.search).get("id");
@@ -82,6 +126,10 @@ function render() {
             .filter((c) => !c.resolvido && c.alvoTipo === "entrega" && c.alvoId === e.id)
             .map((c) => c.campo)
     );
+    const cat = categoriaDaEntrega(e);
+    const comSub = !!e.possuiSubentregas;
+    // Escopo territorial (DOT RN-04). O "territorializável" antigo é o regional de hoje.
+    const escopo = e.territorio.tipo === "territorializavel" ? "regional" : e.territorio.tipo;
     const marca = (campo) => (apontados.has(campo) ? `<span class="ms-1">${chip("apontado", "alerta")}</span>` : "");
 
     document.getElementById("conteudo").innerHTML = `
@@ -114,12 +162,57 @@ function render() {
     <div class="row g-3">
         <div class="col-12">
             ${secao(
+                `Categoria da Entrega ${marca("categoria")}`,
+                `
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="f-categoria">Categoria <span class="text-danger">*</span></label>
+                        <select class="form-select" id="f-categoria"${dis}>
+                            <option value="">Selecione</option>
+                            ${CATEGORIAS_ENTREGA.map((c) => `<option value="${c.id}"${c.id === e.categoria ? " selected" : ""}>${c.id}. ${esc(c.nome)}</option>`).join("")}
+                        </select>
+                        <div class="form-text fs-12">A categoria define o formulário, as medidas e o território da Entrega.</div>
+                    </div>
+                    <div class="col-md-6">
+                        ${
+                            cat
+                                ? `<div class="border rounded p-2 fs-12 h-100">
+                            <div>${esc(cat.conceito)}</div>
+                            <div class="mt-1 text-muted">Exemplo de redação: <em>${esc(cat.redacao)}</em></div>
+                            <div class="mt-1 text-muted">Subentregas: ${cat.subentregas} · Cesta: ${cat.cesta === "nao" ? "não se aplica" : cat.cesta} · Escopos: ${cat.escopos.join(", ")}</div>
+                        </div>`
+                                : '<div class="text-muted fs-12">Escolha a categoria para ver o formulário próprio dela.</div>'
+                        }
+                    </div>
+                </div>`
+            )}
+
+            ${
+                cat && cat.campos.length
+                    ? secao(
+                          `Informações da categoria · ${esc(cat.nome)}`,
+                          `<div class="row g-3">${cat.campos
+                              .map((c) => {
+                                  const v = e.atributos?.[c.id] ?? "";
+                                  const rot = `<label class="form-label" for="a-${c.id}">${esc(c.rotulo)} <span class="text-danger">*</span></label>`;
+                                  if (c.tipo === "lista")
+                                      return `<div class="col-md-6">${rot}<select class="form-select" id="a-${c.id}" data-attr="${c.id}"${dis}>${opcoes(c.opcoes, v)}</select></div>`;
+                                  if (c.tipo === "area")
+                                      return `<div class="col-12">${rot}<textarea class="form-control" rows="2" id="a-${c.id}" data-attr="${c.id}"${dis}>${esc(v)}</textarea></div>`;
+                                  return `<div class="col-md-6">${rot}<input type="${c.tipo === "moeda" ? "number" : "text"}" class="form-control" id="a-${c.id}" data-attr="${c.id}" value="${esc(v)}"${c.tipo === "moeda" ? ' step="0.01" placeholder="R$ 0,00"' : ""}${dis} /></div>`;
+                              })
+                              .join("")}</div>`
+                      )
+                    : ""
+            }
+
+            ${secao(
                 "Informações da Entrega",
                 `
                 <div class="mb-3">
                     <label class="form-label" for="f-nome">Nome ${marca("nome")}</label>
                     <input type="text" class="form-control" id="f-nome" value="${esc(e.nome)}"${dis} />
-                    <div class="form-text fs-12">Entrega é o resultado entregue à sociedade, não a obra que o produz.</div>
+                    <div class="form-text fs-12">Entrega é o resultado entregue à sociedade, não a obra que o produz. Padrão: substantivo + particípio${cat ? ` — ex.: <em>${esc(cat.redacao)}</em>` : ""}.</div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label" for="f-descricao">Descrição ${marca("descricao")}</label>
@@ -143,15 +236,31 @@ function render() {
             ${secao(
                 `Metas ${marca("metas")}`,
                 `
+                ${comSub ? '<div class="alert alert-light py-2 px-3 fs-12">Com Subentregas, a meta é a soma delas, pelo ano previsto de conclusão — não se digita aqui.</div>' : ""}
+                <div class="rotulo-secao mb-2">Medida primária (meta do PPA)${cat ? ` · ${esc(cat.medidas[0])}` : ""}</div>
                 <div class="row g-2 mb-3">
                     ${ANOS.map(
                         (a) => `
                     <div class="col-6 col-md-2">
                         <label class="form-label" for="meta-${a}">${a}</label>
-                        <input type="number" class="form-control" id="meta-${a}" data-meta="${a}" value="${e.metas[a] ?? ""}" placeholder="—"${dis} />
+                        <input type="number" class="form-control" id="meta-${a}" data-meta="${a}" value="${e.metas[a] ?? ""}" placeholder="—"${comSub ? " disabled" : dis} />
                     </div>`
                     ).join("")}
                 </div>
+                ${
+                    cat
+                        ? `<div class="rotulo-secao mb-2">Medida secundária · ${esc(cat.medidas[1])}</div>
+                <div class="row g-2 mb-3">
+                    ${ANOS.map(
+                        (a) => `
+                    <div class="col-6 col-md-2">
+                        <label class="form-label" for="meta2-${a}">${a}</label>
+                        <input type="number" class="form-control" id="meta2-${a}" data-meta2="${a}" value="${e.metas2?.[a] ?? ""}" placeholder="—"${comSub && cat.obra ? " disabled" : dis} />
+                    </div>`
+                    ).join("")}
+                </div>`
+                        : ""
+                }
                 <div class="rotulo-secao mb-2">Comportamento da meta ${marca("comportamento")}</div>
                 ${
                     sugerido && !e.comportamento
@@ -179,37 +288,123 @@ function render() {
             )}
 
             ${secao(
-                `Territorialização ${marca("territorio")}`,
+                `Subentregas ${marca("subentregas")}`,
                 `
-                ${Object.entries(TERRITORIO_LABEL)
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="f-possui-sub" ${comSub ? "checked" : ""}${!cat || cat.subentregas === "obrigatoria" ? " disabled" : dis} />
+                    <label class="form-check-label" for="f-possui-sub">Esta Entrega é um pacote de itens (cada obra, trecho ou unidade é uma Subentrega)</label>
+                    <div class="form-text fs-12">${
+                        !cat
+                            ? "Escolha a categoria primeiro."
+                            : cat.subentregas === "obrigatoria"
+                              ? "Obrigatório nesta categoria: cadastre ao menos uma Subentrega."
+                              : cat.subentregas === "recomendada"
+                                ? "Recomendado nesta categoria — desmarque se não houver unidades individualizáveis."
+                                : "Facultativo nesta categoria."
+                    }</div>
+                </div>
+                ${
+                    comSub
+                        ? `<div class="table-responsive"><table class="table table-sm align-middle mb-2">
+                    <thead><tr><th>Nome da subentrega</th><th style="width:12rem">Município</th><th style="width:6rem">Ano</th><th style="width:7rem">${cat?.obra ? "Capacidade" : "Meta"}</th><th style="width:6rem">% exec.</th>${cat?.obra ? '<th style="width:11rem">Estágio</th><th style="width:8rem">Valor (R$)</th><th style="width:7rem">ID GoMap</th>' : ""}<th style="width:3rem"></th></tr></thead>
+                    <tbody>${(e.subentregas ?? [])
+                        .map(
+                            (x, i) => `<tr>
+                        <td><input class="form-control form-control-sm" data-sub="${i}" data-campo="nome" value="${esc(x.nome)}" placeholder="Ex.: CEPI Setor Norte – Águas Lindas"${dis} /></td>
+                        <td><select class="form-select form-select-sm" data-sub="${i}" data-campo="municipio"${dis}>${opcoes(MUNICIPIOS.map((m) => m.nome), x.municipio)}</select>
+                            <div class="fs-xxs text-muted">${esc(regiaoDoMunicipio(x.municipio) || "região automática")}</div></td>
+                        <td><select class="form-select form-select-sm" data-sub="${i}" data-campo="ano"${dis}>${opcoes(ANOS.map(String), String(x.ano ?? ""))}</select></td>
+                        <td><input type="number" class="form-control form-control-sm" data-sub="${i}" data-campo="meta" value="${esc(x.meta ?? "")}"${dis} /></td>
+                        <td><input type="number" min="0" max="100" class="form-control form-control-sm" data-sub="${i}" data-campo="execucao" value="${esc(x.execucao ?? 0)}"${dis} /></td>
+                        ${
+                            cat?.obra
+                                ? `<td><select class="form-select form-select-sm" data-sub="${i}" data-campo="estagio"${dis}>${opcoes(ESTAGIOS_OBRA, x.estagio)}</select></td>
+                        <td><input type="number" class="form-control form-control-sm" data-sub="${i}" data-campo="valor" value="${esc(x.valor ?? "")}"${dis} /></td>
+                        <td><input class="form-control form-control-sm" data-sub="${i}" data-campo="gomap" value="${esc(x.gomap ?? "")}"${dis} /></td>`
+                                : ""
+                        }
+                        <td class="text-end">${editavel ? `<button type="button" class="btn btn-sm btn-icon btn-terciario" data-sub-del="${i}" title="Remover subentrega" aria-label="Remover subentrega"><i class="ti ti-trash fs-16"></i></button>` : ""}</td>
+                    </tr>`
+                        )
+                        .join("") || `<tr><td colspan="${cat?.obra ? 9 : 6}" class="text-center text-muted fs-12 py-3">Nenhuma subentrega cadastrada.</td></tr>`}</tbody>
+                </table></div>
+                ${editavel ? '<button type="button" class="btn btn-outline-primary btn-sm" data-sub-add>Adicionar subentrega</button>' : ""}`
+                        : ""
+                }`
+            )}
+
+            ${secao(
+                `Regionalização ${marca("territorio")}`,
+                `
+                <div class="d-flex flex-wrap gap-3 mb-2">
+                ${Object.entries(ESCOPOS)
+                    .filter(([k]) => !cat || cat.escopos.includes(k))
                     .map(
                         ([k, v]) => `
                 <div class="form-check">
-                    <input class="form-check-input" type="radio" name="territorio" id="t-${k}" value="${k}" ${e.territorio.tipo === k ? "checked" : ""}${dis} />
+                    <input class="form-check-input" type="radio" name="territorio" id="t-${k}" value="${k}" ${escopo === k ? "checked" : ""}${dis} />
                     <label class="form-check-label" for="t-${k}">${esc(v)}</label>
                 </div>`
                     )
                     .join("")}
+                </div>
                 ${
-                    e.territorio.tipo === "territorializavel"
-                        ? `<div class="mt-3">
-                    <div class="rotulo-secao mb-2">Regiões de planejamento</div>
-                    <div class="row g-2">
-                        ${REGIOES.map(
-                            (r) => `
-                        <div class="col-md-6">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" value="${esc(r)}" id="r-${esc(r)}" data-regiao ${e.territorio.regioes.includes(r) ? "checked" : ""}${dis} />
-                                <label class="form-check-label" for="r-${esc(r)}">${esc(r)}</label>
-                            </div>
-                        </div>`
-                        ).join("")}
-                    </div>
-                    ${e.territorio.regioes.length === 0 ? `<p class="mt-2 mb-0">${chip("Nenhuma região informada", "impeditivo")}</p>` : ""}
-                </div>`
-                        : ""
+                    comSub && escopo !== "estadual"
+                        ? `<p class="fs-12 mb-0">Os municípios e as regiões vêm das Subentregas (roll-up automático): <strong>${esc((e.territorio.regioes ?? []).join(", ") || "nenhuma região ainda")}</strong>.</p>`
+                        : escopo === "regional"
+                          ? `<div class="row g-2 mt-1">${REGIOES.map(
+                                (r) => `
+                        <div class="col-md-4"><div class="form-check">
+                            <input class="form-check-input" type="checkbox" value="${esc(r)}" id="r-${esc(r)}" data-regiao ${e.territorio.regioes.includes(r) ? "checked" : ""}${dis} />
+                            <label class="form-check-label" for="r-${esc(r)}">${esc(r)}</label>
+                        </div></div>`
+                            ).join("")}</div>`
+                          : escopo === "municipal"
+                            ? `<div class="row g-2 mt-1">${MUNICIPIOS.map(
+                                  (m) => `
+                        <div class="col-md-4"><div class="form-check">
+                            <input class="form-check-input" type="checkbox" value="${esc(m.nome)}" id="m-${esc(m.nome)}" data-municipio ${(e.territorio.municipios ?? []).includes(m.nome) ? "checked" : ""}${dis} />
+                            <label class="form-check-label" for="m-${esc(m.nome)}">${esc(m.nome)} <span class="fs-xxs text-muted">${esc(m.regiao)}</span></label>
+                        </div></div>`
+                              ).join("")}</div>
+                        <p class="fs-12 mt-2 mb-0">Regiões (automático): <strong>${esc((e.territorio.regioes ?? []).join(", ") || "—")}</strong> · Amostra de municípios; o cadastro oficial (246, código IBGE) virá da integração.</p>`
+                            : ""
                 }`
             )}
+
+            ${
+                cat && cat.cesta !== "nao"
+                    ? secao(
+                          `Cesta de produtividade ${marca("cesta")}`,
+                          `
+                ${
+                    cat.cesta === "habilitavel"
+                        ? `<div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" id="f-usa-cesta" ${e.usaCesta ? "checked" : ""}${dis} />
+                    <label class="form-check-label" for="f-usa-cesta">Usar a Cesta de Produtividade nesta Entrega</label></div>`
+                        : '<p class="fs-12 text-muted">Obrigatória nesta categoria: ao menos um item.</p>'
+                }
+                ${
+                    cat.cesta === "obrigatoria" || e.usaCesta
+                        ? `<div class="table-responsive"><table class="table table-sm align-middle mb-2">
+                    <thead><tr><th>Medida ou indicador</th><th style="width:11rem">Tipo</th><th style="width:10rem">Unidade</th><th style="width:10rem">Agregação</th><th style="width:3rem"></th></tr></thead>
+                    <tbody>${(e.cesta ?? [])
+                        .map(
+                            (x, i) => `<tr>
+                        <td><input class="form-control form-control-sm" data-cesta="${i}" data-campo="nome" value="${esc(x.nome)}" placeholder="Ex.: Tempo médio de resposta"${dis} /></td>
+                        <td><select class="form-select form-select-sm" data-cesta="${i}" data-campo="tipo"${dis}>${opcoes(TIPOS_METRICA, x.tipo)}</select></td>
+                        <td><input class="form-control form-control-sm" data-cesta="${i}" data-campo="unidade" value="${esc(x.unidade ?? "")}" placeholder="min, %, nº"${dis} /></td>
+                        <td><select class="form-select form-select-sm" data-cesta="${i}" data-campo="agregacao"${dis}>${opcoes(AGREGACOES, x.agregacao)}</select></td>
+                        <td class="text-end">${editavel ? `<button type="button" class="btn btn-sm btn-icon btn-terciario" data-cesta-del="${i}" title="Remover item" aria-label="Remover item"><i class="ti ti-trash fs-16"></i></button>` : ""}</td>
+                    </tr>`
+                        )
+                        .join("") || '<tr><td colspan="5" class="text-center text-muted fs-12 py-3">Nenhum item na cesta.</td></tr>'}</tbody>
+                </table></div>
+                ${editavel ? '<button type="button" class="btn btn-outline-primary btn-sm" data-cesta-add>Adicionar item</button>' : ""}`
+                        : ""
+                }`
+                      )
+                    : ""
+            }
 
             ${secao(
                 "Projetos GOMAP associados",
@@ -260,9 +455,31 @@ function render() {
             )}
 
             ${secao(
-                `Vinculação orçamentária (Ações da LOA) ${marca("orcamento")}`,
+                `Vinculação orçamentária (Ações do SIOFI) ${marca("orcamento")}`,
                 `
-                <div class="alert alert-light py-2 px-3 fs-12">
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="f-exige-orc" ${e.exigeOrcamento !== false ? "checked" : ""}${dis} />
+                    <label class="form-check-label" for="f-exige-orc">Esta Entrega exige orçamento próprio</label>
+                    <div class="form-text fs-12">Desmarque quando não há crédito próprio (ex.: decreto feito pela equipe interna). Aí a Entrega é acompanhada por marcos físicos.</div>
+                </div>
+                ${
+                    e.exigeOrcamento === false
+                        ? `<div class="rotulo-secao mb-2">Marcos físicos <span class="fs-12 text-muted">(os pesos somam 100%)</span></div>
+                <div class="table-responsive"><table class="table table-sm align-middle mb-2">
+                    <thead><tr><th>Etapa</th><th style="width:8rem">Peso (%)</th><th style="width:3rem"></th></tr></thead>
+                    <tbody>${(e.marcos ?? [])
+                        .map(
+                            (x, i) => `<tr>
+                        <td><input class="form-control form-control-sm" data-marco="${i}" data-campo="nome" value="${esc(x.nome)}" placeholder="Ex.: Consulta pública"${dis} /></td>
+                        <td><input type="number" class="form-control form-control-sm" data-marco="${i}" data-campo="peso" value="${esc(x.peso ?? "")}"${dis} /></td>
+                        <td class="text-end">${editavel ? `<button type="button" class="btn btn-sm btn-icon btn-terciario" data-marco-del="${i}" title="Remover marco" aria-label="Remover marco"><i class="ti ti-trash fs-16"></i></button>` : ""}</td>
+                    </tr>`
+                        )
+                        .join("") || '<tr><td colspan="3" class="text-center text-muted fs-12 py-3">Nenhum marco cadastrado.</td></tr>'}</tbody>
+                    <tfoot><tr><td class="fs-12 text-end">Total</td><td class="num fs-12 fw-semibold">${(e.marcos ?? []).reduce((t, x) => t + (Number(x.peso) || 0), 0)}%</td><td></td></tr></tfoot>
+                </table></div>
+                ${editavel ? '<button type="button" class="btn btn-outline-primary btn-sm" data-marco-add>Adicionar marco</button>' : ""}`
+                        : `<div class="alert alert-light py-2 px-3 fs-12">
                     Uma Ação Orçamentária financia <strong>no máximo uma</strong> Entrega. O valor do PPA vem
                     daqui — nenhum número é digitado.
                 </div>
@@ -271,7 +488,7 @@ function render() {
                     catalogo.length === 0
                         ? '<p class="fs-12 text-muted mb-0">Nenhuma Ação Orçamentária cadastrada para o órgão.</p>'
                         : `<div class="table-responsive"><table class="table table-sm mb-0">
-                    <thead><tr><th style="width:2.5rem"></th><th>Ação</th><th class="num" style="width:9rem">Valor no SIAFIC</th><th style="width:16rem">Situação</th></tr></thead>
+                    <thead><tr><th style="width:2.5rem"></th><th>Ação</th><th class="num" style="width:9rem">Valor no SIOFI</th><th style="width:16rem">Situação</th></tr></thead>
                     <tbody>
                         ${catalogo
                             .map(({ acao, total, entregaId }) => {
@@ -301,6 +518,7 @@ function render() {
                             .join("")}
                     </tbody>
                 </table></div>`
+                }`
                 }`
             )}
             ${secao(
@@ -351,6 +569,31 @@ document.addEventListener("input", (e) => {
         return avisarSalvo();
     }
 
+    // Texto e números digitados: grava sem redesenhar, para não tirar o cursor do campo.
+    const entregaAtual = estado.entregas.find((x) => x.id === id);
+    if (e.target.dataset.attr) {
+        updEntrega(id, { atributos: { ...(entregaAtual.atributos ?? {}), [e.target.dataset.attr]: e.target.value } });
+        return avisarSalvo();
+    }
+    if (e.target.dataset.meta2) {
+        updEntrega(id, { metas2: { ...(entregaAtual.metas2 ?? {}), [e.target.dataset.meta2]: e.target.value === "" ? null : Number(e.target.value) } });
+        return avisarSalvo();
+    }
+    for (const [chave, colecao] of [["cesta", "cesta"], ["marco", "marcos"]]) {
+        if (e.target.dataset[chave] !== undefined && e.target.tagName === "INPUT") {
+            const lista = [...(entregaAtual[colecao] ?? [])];
+            lista[Number(e.target.dataset[chave])] = { ...lista[Number(e.target.dataset[chave])], [e.target.dataset.campo]: e.target.value };
+            updEntrega(id, { [colecao]: lista });
+            return avisarSalvo();
+        }
+    }
+    if (e.target.dataset.sub !== undefined && e.target.tagName === "INPUT" && e.target.dataset.campo === "nome") {
+        const lista = [...(entregaAtual.subentregas ?? [])];
+        lista[Number(e.target.dataset.sub)] = { ...lista[Number(e.target.dataset.sub)], nome: e.target.value };
+        updEntrega(id, { subentregas: lista });
+        return avisarSalvo();
+    }
+
     if (e.target.dataset.meta) {
         const entrega = estado.entregas.find((x) => x.id === id);
         const metas = { ...entrega.metas, [e.target.dataset.meta]: e.target.value === "" ? null : Number(e.target.value) };
@@ -361,6 +604,62 @@ document.addEventListener("input", (e) => {
 
 document.addEventListener("change", (e) => {
     const entrega = estado.entregas.find((x) => x.id === id);
+
+    if (e.target.id === "f-categoria") {
+        const cat = CATEGORIAS_ENTREGA.find((c) => c.id === e.target.value);
+        const escopoAtual = entrega.territorio.tipo === "territorializavel" ? "regional" : entrega.territorio.tipo;
+        updEntrega(id, {
+            categoria: e.target.value,
+            // A categoria decide se a Entrega nasce como pacote de Subentregas e quais escopos valem.
+            possuiSubentregas: cat ? cat.subentregas !== "facultativa" : false,
+            territorio: cat && escopoAtual && !cat.escopos.includes(escopoAtual) ? { tipo: null, regioes: [], municipios: [] } : entrega.territorio,
+        });
+        avisarSalvo();
+        return render();
+    }
+    if (e.target.dataset.attr) {
+        updEntrega(id, { atributos: { ...(entrega.atributos ?? {}), [e.target.dataset.attr]: e.target.value } });
+        avisarSalvo();
+        return;
+    }
+    if (e.target.id === "f-possui-sub") {
+        updEntrega(id, { possuiSubentregas: e.target.checked });
+        if (e.target.checked) gravarSubentregas(estado.entregas.find((x) => x.id === id), entrega.subentregas ?? []);
+        avisarSalvo();
+        return render();
+    }
+    if (e.target.dataset.sub !== undefined) {
+        const lista = [...(entrega.subentregas ?? [])];
+        const i = Number(e.target.dataset.sub);
+        lista[i] = { ...lista[i], [e.target.dataset.campo]: e.target.value };
+        gravarSubentregas(entrega, lista);
+        avisarSalvo();
+        return render();
+    }
+    if (e.target.id === "f-usa-cesta") {
+        updEntrega(id, { usaCesta: e.target.checked });
+        avisarSalvo();
+        return render();
+    }
+    if (e.target.dataset.cesta !== undefined && e.target.tagName === "SELECT") {
+        const lista = [...(entrega.cesta ?? [])];
+        lista[Number(e.target.dataset.cesta)] = { ...lista[Number(e.target.dataset.cesta)], [e.target.dataset.campo]: e.target.value };
+        updEntrega(id, { cesta: lista });
+        return avisarSalvo();
+    }
+    if (e.target.dataset.marco !== undefined && e.target.dataset.campo === "peso") return render();
+    if (e.target.id === "f-exige-orc") {
+        updEntrega(id, { exigeOrcamento: e.target.checked });
+        avisarSalvo();
+        return render();
+    }
+    if (e.target.dataset.municipio !== undefined) {
+        const municipios = [...document.querySelectorAll("[data-municipio]:checked")].map((m) => m.value);
+        const regioes = [...new Set(municipios.map(regiaoDoMunicipio).filter(Boolean))];
+        updEntrega(id, { territorio: { ...entrega.territorio, municipios, regioes } });
+        avisarSalvo();
+        return render();
+    }
 
     if (e.target.id === "f-unidade") {
         updEntrega(id, { unidadeMedida: e.target.value });
@@ -384,10 +683,14 @@ document.addEventListener("change", (e) => {
     }
 
     if (e.target.name === "territorio") {
+        const tipo = e.target.value;
+        // Com Subentregas, o território vem delas; sem elas, troca de escopo recomeça a escolha.
+        const comSub = !!entrega.possuiSubentregas && tipo !== "estadual";
         updEntrega(id, {
             territorio: {
-                tipo: e.target.value,
-                regioes: e.target.value === "territorializavel" ? entrega.territorio.regioes : [],
+                tipo,
+                regioes: comSub ? entrega.territorio.regioes ?? [] : tipo === "regional" && entrega.territorio.tipo !== "municipal" ? entrega.territorio.regioes ?? [] : [],
+                municipios: comSub ? entrega.territorio.municipios ?? [] : [],
             },
         });
         avisarSalvo();
@@ -425,3 +728,37 @@ document.addEventListener("change", (e) => {
 });
 
 render();
+
+/* Adicionar e remover linhas de Subentregas, Cesta e Marcos. */
+document.addEventListener("click", (ev) => {
+    const entrega = estado.entregas.find((x) => x.id === id);
+    if (!entrega) return;
+    const alvo = (sel) => ev.target.closest(sel);
+    if (alvo("[data-sub-add]")) {
+        gravarSubentregas(entrega, [...(entrega.subentregas ?? []), { nome: "", municipio: "", ano: ANOS[0], meta: categoriaDaEntrega(entrega)?.obra ? "" : 1, execucao: 0 }]);
+        return render();
+    }
+    const subDel = alvo("[data-sub-del]");
+    if (subDel) {
+        gravarSubentregas(entrega, (entrega.subentregas ?? []).filter((_, i) => i !== Number(subDel.dataset.subDel)));
+        return render();
+    }
+    if (alvo("[data-cesta-add]")) {
+        updEntrega(id, { cesta: [...(entrega.cesta ?? []), { nome: "", tipo: TIPOS_METRICA[0], unidade: "", agregacao: AGREGACOES[0] }] });
+        return render();
+    }
+    const cestaDel = alvo("[data-cesta-del]");
+    if (cestaDel) {
+        updEntrega(id, { cesta: (entrega.cesta ?? []).filter((_, i) => i !== Number(cestaDel.dataset.cestaDel)) });
+        return render();
+    }
+    if (alvo("[data-marco-add]")) {
+        updEntrega(id, { marcos: [...(entrega.marcos ?? []), { nome: "", peso: "" }] });
+        return render();
+    }
+    const marcoDel = alvo("[data-marco-del]");
+    if (marcoDel) {
+        updEntrega(id, { marcos: (entrega.marcos ?? []).filter((_, i) => i !== Number(marcoDel.dataset.marcoDel)) });
+        return render();
+    }
+});

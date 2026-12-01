@@ -11,6 +11,7 @@ import {
     TERRITORIO_LABEL,
 } from "../dados/regras.js";
 import { acoesDaEntrega } from "../dados/financeiro.js";
+import { CATEGORIAS_ENTREGA, categoriaDaEntrega } from "../dados/categorias-entrega.js";
 import { montarShell, barraTitulo } from "../shell.js";
 import { criarFiltros, opcoesDe } from "../filtros.js";
 import { chip, esc, faixaIndicadores } from "../ui.js";
@@ -49,6 +50,12 @@ const filtros = criarFiltros({
             valorDe: (l) => (l.ini.programaId ? [l.ini.programaId] : []),
         },
         {
+            id: "categoria",
+            rotulo: "Categoria",
+            opcoes: () => CATEGORIAS_ENTREGA.map((c) => ({ valor: c.id, rotulo: `${c.id}. ${c.nome}` })),
+            valorDe: (l) => (l.entrega.categoria ? [l.entrega.categoria] : []),
+        },
+        {
             id: "situacao",
             rotulo: "Situação",
             opcoes: () => [
@@ -75,6 +82,7 @@ function montar() {
                     <tr>
                         <th>Entrega</th>
                         <th style="width:15rem">Iniciativa</th>
+                        <th style="width:12rem">Categoria</th>
                         <th style="width:9rem">Unidade</th>
                         ${ANOS.map((a) => `<th class="num" style="width:4.5rem">${a}</th>`).join("")}
                         <th style="width:12rem">Território</th>
@@ -104,13 +112,17 @@ function render() {
     ]);
     document.getElementById("corpo-entregas").innerHTML =
         ls.length === 0
-            ? `<tr><td colspan="${ANOS.length + 7}" class="text-center text-muted py-4 fs-12">Nenhuma Entrega corresponde ao filtro. Crie a primeira dentro de uma Iniciativa.</td></tr>`
+            ? `<tr><td colspan="${ANOS.length + 8}" class="text-center text-muted py-4 fs-12">Nenhuma Entrega corresponde ao filtro. Crie a primeira dentro de uma Iniciativa.</td></tr>`
             : ls
                   .map(
                       (l) => `
                     <tr>
                         <td><a href="entrega.html?id=${l.entrega.id}" class="fw-medium">${esc(l.entrega.nome || "Sem nome")}</a></td>
                         <td class="fs-12 text-muted">${esc(l.ini.nome)}</td>
+                        <td class="fs-12">${(() => {
+                            const c = categoriaDaEntrega(l.entrega);
+                            return c ? `${esc(c.id)}. ${esc(c.nome)}${(l.entrega.subentregas ?? []).length ? `<div class="fs-xxs text-muted">${l.entrega.subentregas.length} subentrega(s)</div>` : ""}` : '<span class="text-muted">sem categoria</span>';
+                        })()}</td>
                         <td class="fs-12">${esc(l.entrega.unidadeMedida || "—")}</td>
                         ${ANOS.map((a) => `<td class="num">${l.entrega.metas[a] ?? '<span class="text-muted">—</span>'}</td>`).join("")}
                         <td class="fs-12">${esc(TERRITORIO_LABEL[l.entrega.territorio.tipo] ?? "—")}</td>
