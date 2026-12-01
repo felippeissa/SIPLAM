@@ -45,7 +45,10 @@ Não leia `prototipo-lovable/` inteiro nem `inspinia/` inteiro. São referência
   `producao` é o que está no ar, e é protegida: só recebe código por pull request de `desenv`, que o Felipe
   aprova e faz o merge. Commit e push vão sempre para `desenv` — nunca direto em `producao`. "Publicar" quer
   dizer abrir o PR `desenv → producao` e deixar o merge para ele. `main` ficou parada no estado de 01/12/2026.
-  Os pacotes (Pacote 03, 04…) ainda vão ganhar branches próprias.
+  Cada pacote do cronograma tem a sua branch (01/12/2026). As entregues — `pacote-01-gestao-de-usuarios`,
+  `pacote-02-cadastros-estrategicos` e `pacote-05-relatorios` — guardam o código de produção do dia em que
+  foram dadas como prontas. As em curso — `pacote-03-planejamento` e `pacote-04-inteligencia-artificial` —
+  saíram de `desenv` e recebem o trabalho do pacote.
 - Escopo atual é **front-end e design**: sem API, sem banco, sem autenticação.
 - O estado do protótipo vive em `localStorage`; nada de servidor nesta fase.
 
