@@ -135,14 +135,6 @@ if (!p) {
             )}
 
             ${secao(
-                "Governança",
-                `<div class="rotulo-secao mb-1">Órgão coordenador</div>
-                 <p class="fs-13">${esc(p.orgaoCoordenador || "—")}</p>
-                 <div class="rotulo-secao mb-1 mt-3">Governança do Programa</div>
-                 <p class="fs-13 mb-0">${esc(p.governanca || "—")}</p>`
-            )}
-
-            ${secao(
                 central ? "Iniciativas neste Programa" : `Iniciativas de ${esc(orgao)} neste Programa`,
                 inis.length === 0
                     ? `<p class="fs-12 text-muted mb-0">${
