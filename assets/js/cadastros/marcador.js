@@ -1,4 +1,4 @@
-import { esc } from "../ui.js";
+import { esc, listaResumida } from "../ui.js";
 import { perfilAtual, somenteLeitura, url } from "../shell.js";
 import { nomeDoPerfil } from "../usuarios-decisao.js";
 import { campoErro } from "../validacao.js";
@@ -208,7 +208,14 @@ export const marcador = {
 
     extra: {
         colunas: [
-            { rotulo: "Perfis que veem", valor: (item) => esc(rotuloDosPerfis(perfisQueVeem(item))) },
+            {
+                rotulo: "Perfis que veem",
+                // O primeiro perfil e um "+N" com o resto na dica, como nas demais colunas de lista. "Só para mim" fica por extenso.
+                valor: (item) => {
+                    const perfis = perfisQueVeem(item);
+                    return perfis.includes("eu") ? esc(rotuloDoPerfil("eu")) : listaResumida(perfis.map(rotuloDoPerfil));
+                },
+            },
             { rotulo: "Grupo", valor: (item, estado) => esc(nomeDaDimensao(estado, item.dimensao) || "—") },
             { rotulo: "Dimensão", valor: (item) => esc(item.tipo || "—") },
         ],
