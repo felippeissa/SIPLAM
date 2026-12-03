@@ -8,7 +8,7 @@
  * Quem altera o estado deve fazê-lo pelas funções daqui — elas cuidam de
  * registrar evento, tocar a data de atualização e gravar.
  */
-import { enriquecerCadastros, garantirPerfilDosMarcadores, garantirClassificacaoDosMarcadores, garantirEntregasDoDot } from "./enriquecimento.js";
+import { enriquecerCadastros, garantirPerfilDosMarcadores, garantirClassificacaoDosMarcadores, garantirEntregasDoDot, garantirTramitacaoDasIniciativas } from "./enriquecimento.js";
 import { garantirDimensoes } from "./dimensoes-marcador.js";
 import { estadoInicial, ANOS, REGIOES, ACOES } from "./seed.js";
 import { anosDoPlano } from "./anos.js";
@@ -665,6 +665,7 @@ function carregar() {
     garantirPerfilDosMarcadores(base);
     garantirClassificacaoDosMarcadores(base);
     garantirEntregasDoDot(base);
+    garantirTramitacaoDasIniciativas(base);
 
     return base;
 }
@@ -1473,6 +1474,33 @@ function registrarEvento(iniciativaId, autor, texto) {
     estado.eventos.push({ id: `ev-${uid()}`, iniciativaId, quando: hoje(), autor, texto });
 }
 
+/**
+ * Histórico de alterações da Iniciativa (matriz de mapeamento): cada transição de status com data e hora, de → para, o
+ * responsável do setorial ou o da análise central (o lado que agiu) e a justificativa.
+ */
+function registrarTransicao(ini, de, para, lado, justificativa = "") {
+    const agora = new Date();
+    // Sem usuário identificado, o setorial é a pessoa aprovada do órgão — nunca o analista da Central.
+    let usuario = "";
+    try {
+        usuario = localStorage.getItem("siplam.usuario") ?? "";
+    } catch (e) {
+        /* navegador sem armazenamento */
+    }
+    const doOrgao = (estado.usuarios ?? []).find((u) => u.situacao === "aprovado" && u.orgao === ini.orgao)?.nome;
+    const nome = lado === "setorial" ? usuario || doOrgao || ini.orgao : estado.analista || usuario || "Área Central";
+    (estado.tramitacao ??= []).push({
+        id: `tr-${uid()}`,
+        iniciativaId: ini.id,
+        quando: `${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`,
+        de,
+        para,
+        setorial: lado === "setorial" ? nome : "",
+        central: lado === "central" ? nome : "",
+        justificativa,
+    });
+}
+
 function tocar(iniciativaId) {
     const ini = estado.iniciativas.find((i) => i.id === iniciativaId);
     if (ini) ini.atualizadoEm = hoje();
@@ -1499,6 +1527,7 @@ export function addIniciativa({ programaId, nome, descricao, publicoAlvo = "", c
         versao: 1,
     });
     registrarEvento(id, estado.orgaoAtual, "Iniciativa criada");
+    registrarTransicao(estado.iniciativas.at(-1), "", status, "setorial", status === "divergencia" ? motivo : "");
     gravar();
     return id;
 }
@@ -1531,8 +1560,10 @@ export function enviar(id) {
     // Os campos que a Central aprovou continuam aprovados no reenvio; só o que foi reprovado volta a ser avaliado.
     const aprovados = Object.entries(ini.avaliacao ?? {}).filter(([, a]) => a.decisao === "ok");
     const mantidos = aprovados.length ? Object.fromEntries(aprovados) : null;
+    const de = ini.status;
     Object.assign(ini, { status: "enviada", enviadoEm: hoje(), atualizadoEm: hoje(), versao, justificativaDevolucao: "", avaliacao: mantidos, avaliacaoRascunho: null });
     registrarEvento(id, estado.orgaoAtual, `Iniciativa enviada para análise (versão ${versao})`);
+    registrarTransicao(ini, de, ini.status, "setorial");
     gravar();
 }
 
@@ -1544,8 +1575,10 @@ export function enviar(id) {
 export function reportarDivergencia(id) {
     const ini = estado.iniciativas.find((i) => i.id === id);
     if (!ini) return;
+    const de = ini.status;
     Object.assign(ini, { status: "divergencia", atualizadoEm: hoje() });
     registrarEvento(id, estado.orgaoAtual, "Divergência reportada pelo órgão");
+    registrarTransicao(ini, de, ini.status, "setorial", ini.motivo ?? "");
     gravar();
 }
 
@@ -1553,16 +1586,20 @@ export function reportarDivergencia(id) {
 export function retomarPreenchimento(id) {
     const ini = estado.iniciativas.find((i) => i.id === id);
     if (!ini) return;
+    const de = ini.status;
     Object.assign(ini, { status: "em_preenchimento", atualizadoEm: hoje() });
     registrarEvento(id, estado.orgaoAtual, "Divergência encerrada: a Iniciativa volta ao preenchimento");
+    registrarTransicao(ini, de, ini.status, "setorial");
     gravar();
 }
 
 export function iniciarAnalise(id) {
     const ini = estado.iniciativas.find((i) => i.id === id);
     if (!ini) return;
+    const de = ini.status;
     Object.assign(ini, { status: "em_analise", analista: estado.analista, atualizadoEm: hoje() });
     registrarEvento(id, estado.analista, "Revisão iniciada pela Área Central");
+    registrarTransicao(ini, de, ini.status, "central");
     gravar();
 }
 
@@ -1576,8 +1613,10 @@ export function devolver(id, justificativa = "") {
             ((c.alvoTipo === "iniciativa" && c.alvoId === id) ||
                 (c.alvoTipo === "entrega" && entregas.includes(c.alvoId)))
     ).length;
+    const de = ini.status;
     Object.assign(ini, { status: "devolvida", analista: estado.analista, atualizadoEm: hoje(), justificativaDevolucao: justificativa });
     registrarEvento(id, estado.analista, `Iniciativa reprovada e devolvida para ajuste com ${abertos} apontamento(s). Justificativa: ${justificativa}`);
+    registrarTransicao(ini, de, ini.status, "central", justificativa);
     gravar();
 }
 
@@ -1592,6 +1631,7 @@ export function avaliarIniciativa(id, avaliacao, rotulos = {}) {
     for (const [c, a] of Object.entries(avaliacao)) a.rotulo = rotulos[c] ?? c;
     const reprovados = Object.entries(avaliacao).filter(([, a]) => a.decisao === "reprovado");
     const resumo = reprovados.map(([c, a]) => `${rotulos[c] ?? c}: ${a.justificativa}`).join(" · ");
+    const de = ini.status;
     Object.assign(ini, {
         status: reprovados.length ? "devolvida" : "validada",
         analista: estado.analista,
@@ -1605,6 +1645,7 @@ export function avaliarIniciativa(id, avaliacao, rotulos = {}) {
         estado.analista,
         reprovados.length ? `Iniciativa reprovada em ${reprovados.length} campo(s). ${resumo}` : "Iniciativa aprovada em todos os campos e validada"
     );
+    registrarTransicao(ini, de, ini.status, "central", resumo);
     gravar();
 }
 
@@ -1627,6 +1668,7 @@ export function salvarRascunhoDaAvaliacao(id, rascunho, total) {
 export function reavaliarIniciativa(id, justificativa = "") {
     const ini = estado.iniciativas.find((i) => i.id === id);
     if (!ini || ini.status !== "validada") return;
+    const de = ini.status;
     Object.assign(ini, {
         status: "em_analise",
         analista: estado.analista,
@@ -1638,6 +1680,7 @@ export function reavaliarIniciativa(id, justificativa = "") {
         justificativaReavaliacao: justificativa,
     });
     registrarEvento(id, estado.analista, `Reavaliação iniciada pela Área Central: a Iniciativa validada voltou para revisão. Justificativa: ${justificativa}`);
+    registrarTransicao(ini, de, ini.status, "central", justificativa);
     gravar();
 }
 
@@ -1649,24 +1692,30 @@ export function reavaliarIniciativa(id, justificativa = "") {
 export function inativarIniciativa(id) {
     const ini = estado.iniciativas.find((i) => i.id === id);
     if (!ini || ini.status === "inativa") return;
+    const de = ini.status;
     Object.assign(ini, { statusAntesDeInativar: ini.status, status: "inativa", inativadaEm: hoje(), atualizadoEm: hoje() });
     registrarEvento(id, estado.analista, "Iniciativa inativada");
+    registrarTransicao(ini, de, ini.status, "central");
     gravar();
 }
 
 export function reativarIniciativa(id) {
     const ini = estado.iniciativas.find((i) => i.id === id);
     if (!ini || ini.status !== "inativa") return;
+    const de = ini.status;
     Object.assign(ini, { status: ini.statusAntesDeInativar || "em_preenchimento", statusAntesDeInativar: undefined, inativadaEm: undefined, atualizadoEm: hoje() });
     registrarEvento(id, estado.analista, "Iniciativa reativada");
+    registrarTransicao(ini, de, ini.status, "central");
     gravar();
 }
 
 export function validar(id) {
     const ini = estado.iniciativas.find((i) => i.id === id);
     if (!ini) return;
+    const de = ini.status;
     Object.assign(ini, { status: "validada", analista: estado.analista, atualizadoEm: hoje() });
     registrarEvento(id, estado.analista, "Iniciativa validada");
+    registrarTransicao(ini, de, ini.status, "central");
     gravar();
 }
 
