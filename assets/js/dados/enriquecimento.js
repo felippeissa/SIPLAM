@@ -271,3 +271,58 @@ export function garantirClassificacaoDosMarcadores(base) {
         preencher(m, "tipo", tipo);
     }
 }
+
+/* ---------- histórico de alterações das Iniciativas de exemplo ---------- */
+/**
+ * As Iniciativas de exemplo já nasceram no meio do fluxo, sem passado: aqui ele é montado a partir do status atual,
+ * com datas e nomes de demonstração. Roda uma vez; o que acontecer daí em diante é registrado de verdade.
+ */
+export function garantirTramitacaoDasIniciativas(base) {
+    if (base.tramitacaoVersao === 2) return;
+    base.tramitacaoVersao = 2;
+    const setorial = (orgao) => (base.usuarios ?? []).find((u) => u.situacao === "aprovado" && u.orgao === orgao)?.nome ?? "Ana Paula Moreira";
+    const CENTRAL = "Maria Fonseca";
+    const CAMINHOS = {
+        em_preenchimento: ["em_preenchimento"],
+        divergencia: ["em_preenchimento", "divergencia"],
+        enviada: ["em_preenchimento", "enviada"],
+        em_analise: ["em_preenchimento", "enviada", "em_analise"],
+        devolvida: ["em_preenchimento", "enviada", "em_analise", "devolvida"],
+        validada: ["em_preenchimento", "enviada", "em_analise", "validada"],
+        inativa: ["em_preenchimento", "inativa"],
+    };
+    const DATAS = ["02/03/2027 09:15", "18/03/2027 17:00", "22/03/2027 10:30", "29/03/2027 15:40"];
+    // Refaz só o passado de exemplo; o que foi registrado de verdade permanece, depois dele.
+    const reais = (base.tramitacao ?? []).filter((t) => !String(t.id).startsWith("tr-ex-"));
+    base.tramitacao = [];
+    // Devoluções e divergências de exemplo precisam de motivo: é o que a coluna Justificativa mostra.
+    for (const ini of base.iniciativas ?? []) {
+        if (ini.status === "devolvida" && !ini.justificativaDevolucao)
+            ini.justificativaDevolucao = "Descrição da iniciativa: detalhar o público atendido e o resultado esperado. · Causa e subcausa: vincular a causa que a iniciativa de fato enfrenta.";
+        if (ini.status === "divergencia" && !ini.motivo) ini.motivo = "O órgão discorda de uma das causas apontadas no Programa.";
+    }
+    for (const ini of base.iniciativas ?? []) {
+        const ano = Number((ini.ppaId ?? "").match(/\d{4}/)?.[0]) || Number(String(ini.programaId).match(/\d{4}$/)?.[0]) || 2028;
+        const passos = CAMINHOS[ini.status] ?? CAMINHOS.em_preenchimento;
+        passos.forEach((para, i) => {
+            const doOrgao = ["em_preenchimento", "enviada", "divergencia"].includes(para);
+            base.tramitacao.push({
+                id: `tr-ex-${ini.id}-${i}`,
+                iniciativaId: ini.id,
+                // O plano em elaboração (2028) está sendo escrito agora, em 2026; os anteriores, no ano antes da vigência.
+                quando: DATAS[i].replace("2027", String(ano >= 2028 ? 2026 : ano - 1)),
+                de: i ? passos[i - 1] : "",
+                para,
+                setorial: doOrgao ? setorial(ini.orgao) : "",
+                central: doOrgao ? "" : CENTRAL,
+                justificativa:
+                    para === "devolvida"
+                        ? ini.justificativaDevolucao
+                        : para === "divergencia"
+                          ? ini.motivo
+                          : "",
+            });
+        });
+    }
+    base.tramitacao.push(...reais);
+}
