@@ -23,6 +23,7 @@ import {
     STATUS_LABEL,
 } from "../dados/regras.js";
 import { ANOS } from "../dados/seed.js";
+import { historicoDaIniciativa } from "../historico-iniciativa.js";
 import { montarShell, barraTitulo, somenteLeitura, url } from "../shell.js";
 import { confirmarExclusao, confirmarAcao, confirmarSalvarEdicao } from "../confirmar.js";
 import { avisar } from "../toast.js";
@@ -160,6 +161,7 @@ function render() {
                   )}</div>`
                 : ""
         }
+        <div class="col-12">${historicoDaIniciativa(estado, ini.id)}</div>
     </div>
 
     ${envioAberto ? modalEnvio(ini, pendencias, resumo) : ""}`;

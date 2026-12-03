@@ -22,6 +22,7 @@ import {
     projetosDaEntrega,
 } from "../dados/regras.js";
 import { acoesDaEntrega } from "../dados/financeiro.js";
+import { historicoDaIniciativa } from "../historico-iniciativa.js";
 import { montarShell, barraTitulo, somenteLeitura } from "../shell.js";
 import { chip, statusChip, esc, secao, menuDeAcoes } from "../ui.js";
 import { avisar } from "../toast.js";
@@ -281,6 +282,7 @@ function render() {
             )}
 
         </div>
+        <div class="col-12">${historicoDaIniciativa(estado, ini.id)}</div>
     </div>
 
     ${novoApontamento ? modalApontamento(ini) : ""}`;
