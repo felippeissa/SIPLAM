@@ -8,8 +8,10 @@
  * Quem altera o estado deve fazê-lo pelas funções daqui — elas cuidam de
  * registrar evento, tocar a data de atualização e gravar.
  */
-import { enriquecerCadastros, garantirPerfilDosMarcadores, garantirClassificacaoDosMarcadores, garantirTramitacaoDasIniciativas } from "./enriquecimento.js";
+import { enriquecerCadastros, garantirPerfilDosMarcadores, garantirClassificacaoDosMarcadores, garantirEntregasDoDot, garantirTramitacaoDasIniciativas } from "./enriquecimento.js";
 import { garantirDimensoes } from "./dimensoes-marcador.js";
+import { garantirUnidadesDeMedida } from "./unidades-medida.js";
+import { garantirEntregasCompletas } from "./entregas-completas.js";
 import { estadoInicial, ANOS, REGIOES, ACOES } from "./seed.js";
 import { anosDoPlano } from "./anos.js";
 import { iconeDeExemplo } from "../icone-programa.js";
@@ -661,10 +663,13 @@ function carregar() {
     }
     // Cadastros de demonstração mais completos (tipo, linha de base e metas dos indicadores, dimensão dos marcadores…).
     garantirDimensoes(base);
+    garantirUnidadesDeMedida(base);
     enriquecerCadastros(base);
     garantirPerfilDosMarcadores(base);
     garantirClassificacaoDosMarcadores(base);
+    garantirEntregasDoDot(base);
     garantirTramitacaoDasIniciativas(base);
+    garantirEntregasCompletas(base);
 
     return base;
 }
@@ -1730,9 +1735,13 @@ export function addEntrega(iniciativaId, nome) {
         unidadeMedida: "",
         metodoComprovacao: "",
         comportamentoValidado: false,
-        metas: { 2028: null, 2029: null, 2030: null, 2031: null },
-        territorio: { tipo: null, regioes: [] },
+        // Os anos vêm do plano corrente: o ciclo não tem tamanho fixo.
+        metas: Object.fromEntries(anosDoPpa(ppaCorrente(estado)).map((a) => [a, null])),
+        territorio: { tipo: null, regioes: [], municipios: [] },
         gomap: null,
+        // DOT: a categoria vem depois, na ficha; até lá a Entrega fica "sem categoria".
+        categoria: "",
+        exigeOrcamento: true,
     });
     tocar(iniciativaId);
     gravar();

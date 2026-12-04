@@ -40,7 +40,15 @@ Não leia `prototipo-lovable/` inteiro nem `inspinia/` inteiro. São referência
 ## Decisões já tomadas
 
 - Bootstrap 5 + Inspinia 5; ícones Tabler (`ti ti-*`); DataTables; ApexCharts/ECharts; Choices.js; SweetAlert2.
-- Publicado no GitHub Pages a partir da raiz de `main`: https://felippeissa.github.io/SIPLAM/
+- Publicado no GitHub Pages a partir da raiz de `producao`: https://felippeissa.github.io/SIPLAM/
+- **Branches (01/12/2026):** `desenv` é onde se trabalha (padrão do repositório; é o que roda no servidor local).
+  `producao` é o que está no ar, e é protegida: só recebe código por pull request de `desenv`, que o Felipe
+  aprova e faz o merge. Commit e push vão sempre para `desenv` — nunca direto em `producao`. "Publicar" quer
+  dizer abrir o PR `desenv → producao` e deixar o merge para ele. `main` ficou parada no estado de 01/12/2026.
+  Cada pacote do cronograma tem a sua branch (01/12/2026). As entregues — `pacote-01-gestao-de-usuarios`,
+  `pacote-02-cadastros-estrategicos` e `pacote-05-relatorios` — guardam o código de produção do dia em que
+  foram dadas como prontas. As em curso — `pacote-03-planejamento` e `pacote-04-inteligencia-artificial` —
+  saíram de `desenv` e recebem o trabalho do pacote.
 - Escopo atual é **front-end e design**: sem API, sem banco, sem autenticação.
 - O estado do protótipo vive em `localStorage`; nada de servidor nesta fase.
 

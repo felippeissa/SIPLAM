@@ -272,6 +272,82 @@ export function garantirClassificacaoDosMarcadores(base) {
     }
 }
 
+/* ---------- Entregas no modelo do DOT (categorias, subentregas, cesta) ---------- */
+/**
+ * Algumas Entregas de exemplo já classificadas numa das 13 categorias do DOT, para a tela mostrar cada formulário.
+ * As demais ficam "sem categoria" de propósito: é a pendência que o órgão resolveria. Roda uma vez.
+ */
+export function garantirEntregasDoDot(base) {
+    if (base.entregasDot === 1) return;
+    base.entregasDot = 1;
+    const ent = (id) => (base.entregas ?? []).find((e) => e.id === id);
+    const anos = (e) => Object.keys(e?.metas ?? {});
+
+    const cartao = ent("ent-4");
+    if (cartao) {
+        cartao.categoria = "01";
+        cartao.possuiSubentregas = false;
+        cartao.atributos = {
+            normaLegal: "Lei Estadual nº 21.145/2021",
+            publicoAlvo: "Famílias em situação de insegurança alimentar inscritas no CadÚnico",
+            criteriosElegibilidade: "Renda per capita de até meio salário mínimo e inscrição atualizada no CadÚnico",
+            modalidadeBeneficio: "Financeiro/Monetário",
+            valorUnitario: "300",
+            periodicidadeConcessao: "Mensal",
+        };
+    }
+
+    const restaurantes = ent("ent-1");
+    if (restaurantes) {
+        restaurantes.categoria = "05";
+        restaurantes.possuiSubentregas = false;
+        restaurantes.atributos = {
+            tipoEstrutura: "Restaurante comunitário",
+            regimeFuncionamento: "Horário regular de atendimento",
+            capacidadeBase: "Rede estadual de restaurantes comunitários, com mínimo de 300 refeições/dia por unidade",
+        };
+        restaurantes.cesta = [
+            { nome: "Refeições servidas", tipo: "Medida absoluta", unidade: "nº", agregacao: "Soma" },
+            { nome: "Índice de satisfação do usuário", tipo: "Indicador / SLA", unidade: "%", agregacao: "Média simples" },
+        ];
+    }
+
+    // Obra com Subentregas: a meta da Entrega-pai é a soma das obras, pelo ano previsto de conclusão.
+    const centros = ent("ent-8");
+    if (centros) {
+        const [a1, a2, , a4] = anos(centros);
+        centros.categoria = "02";
+        centros.possuiSubentregas = true;
+        centros.subentregas = [
+            { nome: "Centro-dia do Idoso – Goiânia", municipio: "Goiânia", ano: a1, meta: 60, execucao: 100, estagio: "Contratada/Ordem de Serviço Emitida", valor: 4200000, gomap: "GM-1021" },
+            { nome: "Centro-dia do Idoso – Luziânia", municipio: "Luziânia", ano: a2, meta: 40, execucao: 65, estagio: "Contratada/Ordem de Serviço Emitida", valor: 3100000, gomap: "GM-1022" },
+            { nome: "Centro-dia do Idoso – Rio Verde", municipio: "Rio Verde", ano: a4, meta: 40, execucao: 0, estagio: "Projeto Básico em Elaboração", valor: 3300000, gomap: "" },
+        ];
+        centros.metas = Object.fromEntries(anos(centros).map((a) => [a, centros.subentregas.filter((s) => s.ano === a).length]));
+        centros.metas2 = Object.fromEntries(anos(centros).map((a) => [a, centros.subentregas.filter((s) => s.ano === a).reduce((t, s) => t + s.meta, 0)]));
+        centros.territorio = { tipo: "municipal", regioes: ["Metropolitana de Goiânia", "Entorno do DF", "Sudoeste Goiano"], municipios: ["Goiânia", "Luziânia", "Rio Verde"] };
+    }
+
+    // Sem orçamento próprio: acompanhada por marcos físicos.
+    const integracao = ent("ent-5");
+    if (integracao) {
+        integracao.categoria = "06";
+        integracao.possuiSubentregas = false;
+        integracao.exigeOrcamento = false;
+        integracao.atributos = {
+            nomeSistema: "Integra CadÚnico–Cartão Alimentação",
+            dorPublica: "Pagamento do benefício depende de conferência manual do cadastro social",
+            escopoUsuario: "G2G — Governo para Governo",
+            naturezaTi: "Novos Módulos/Evolução",
+        };
+        integracao.marcos = [
+            { nome: "Mapeamento das bases", peso: 30 },
+            { nome: "Integração em homologação", peso: 40 },
+            { nome: "Integração em produção", peso: 30 },
+        ];
+    }
+}
+
 /* ---------- histórico de alterações das Iniciativas de exemplo ---------- */
 /**
  * As Iniciativas de exemplo já nasceram no meio do fluxo, sem passado: aqui ele é montado a partir do status atual,

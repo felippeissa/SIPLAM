@@ -29,6 +29,7 @@ const MENU_SETORIAL = [
     { href: "programas.html", rotulo: "Programas", icone: "ti-layout-grid" },
     { href: "iniciativas.html", rotulo: "Iniciativas", icone: "ti-list-check" },
     { href: "entregas.html", rotulo: "Entregas", icone: "ti-box" },
+    { href: "entregas2.html", rotulo: "Entregas 2", icone: "ti-packages" },
     { href: "indicadores.html", rotulo: "Indicadores", icone: "ti-target" },
     { href: "central-marcador.html", rotulo: "Etiquetas", icone: "ti-tag" },
 ];
@@ -798,6 +799,7 @@ const TRILHAS = {
     "programa.html": { rotulo: "Programa" },
     "iniciativa.html": { rotulo: "Iniciativa" },
     "entrega.html": { rotulo: "Entrega" },
+    "entrega2.html": { rotulo: "Entrega 2" },
     "em-construcao.html": { rotulo: "Em construção" },
 };
 

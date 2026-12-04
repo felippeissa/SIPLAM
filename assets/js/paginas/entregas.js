@@ -2,7 +2,7 @@
  * Entregas do órgão — listagem.
  * Porta `entregas.tsx`.
  */
-import { obterEstado, noPlano } from "../dados/store.js";
+import { obterEstado, noPlano, addEntrega } from "../dados/store.js";
 import { ANOS } from "../dados/seed.js";
 import {
     situacaoEntrega,
@@ -11,7 +11,10 @@ import {
     TERRITORIO_LABEL,
 } from "../dados/regras.js";
 import { acoesDaEntrega } from "../dados/financeiro.js";
-import { montarShell, barraTitulo } from "../shell.js";
+import { CATEGORIAS_ENTREGA, categoriaDaEntrega } from "../dados/categorias-entrega.js";
+import { montarShell, barraTitulo, somenteLeitura } from "../shell.js";
+import { podeEditar } from "../dados/regras.js";
+import { campoErro } from "../validacao.js";
 import { criarFiltros, opcoesDe } from "../filtros.js";
 import { chip, esc, faixaIndicadores } from "../ui.js";
 
@@ -49,6 +52,12 @@ const filtros = criarFiltros({
             valorDe: (l) => (l.ini.programaId ? [l.ini.programaId] : []),
         },
         {
+            id: "categoria",
+            rotulo: "Categoria",
+            opcoes: () => CATEGORIAS_ENTREGA.map((c) => ({ valor: c.id, rotulo: `${c.id}. ${c.nome}` })),
+            valorDe: (l) => (l.entrega.categoria ? [l.entrega.categoria] : []),
+        },
+        {
             id: "situacao",
             rotulo: "Situação",
             opcoes: () => [
@@ -60,6 +69,73 @@ const filtros = criarFiltros({
         },
     ],
     exportar: "entregas",
+    // A ação da tela, como nas demais listas. A Entrega nasce dentro de uma Iniciativa do órgão que ainda pode ser
+    // editada (em preenchimento, devolvida ou com divergência).
+    acao: () =>
+        somenteLeitura()
+            ? ""
+            : `<button type="button" class="btn btn-primary" id="nova-entrega"${iniciativasEditaveis().length ? "" : ' disabled title="Nenhuma Iniciativa do órgão pode receber Entregas agora"'}>Nova entrega</button>`,
+});
+
+const iniciativasEditaveis = () =>
+    estado.iniciativas.filter((i) => i.orgao === orgao && noPlano(estado).iniciativa(i) && podeEditar(i.status));
+
+/** A janela "Nova entrega": nome e Iniciativa; o resto se preenche na ficha, que abre em seguida. */
+function abrirNovaEntrega() {
+    const ID = "modal-nova-entrega";
+    document.getElementById(ID)?.remove();
+    document.body.insertAdjacentHTML(
+        "beforeend",
+        `<div class="modal fade" id="${ID}" tabindex="-1" aria-labelledby="${ID}-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title fs-15" id="${ID}-titulo">Nova entrega</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label" for="ne-nome">Nome da entrega <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="ne-nome" placeholder="Ex.: Famílias beneficiadas com auxílio alimentação" />
+                    <div class="form-text fs-12">Substantivo + particípio: o resultado entregue à sociedade, não a obra.</div>
+                    ${campoErro("ne-nome")}
+                </div>
+                <div class="mb-0">
+                    <label class="form-label" for="ne-iniciativa">Iniciativa <span class="text-danger">*</span></label>
+                    <select class="form-select" id="ne-iniciativa">
+                        <option value="">Selecione</option>
+                        ${iniciativasEditaveis()
+                            .map((i) => `<option value="${esc(i.id)}">${esc(i.nome)}</option>`)
+                            .join("")}
+                    </select>
+                    ${campoErro("ne-iniciativa")}
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-primary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="ne-criar">Criar e preencher</button>
+            </div>
+        </div></div></div>`
+    );
+    const el = document.getElementById(ID);
+    const modal = new window.bootstrap.Modal(el);
+    el.addEventListener("hidden.bs.modal", () => el.remove(), { once: true });
+    el.addEventListener("shown.bs.modal", () => el.querySelector("#ne-nome").focus(), { once: true });
+    const erro = (campo, texto) => {
+        const e = el.querySelector(`#${campo}-erro`);
+        e.textContent = texto;
+        e.classList.toggle("d-block", !!texto);
+    };
+    el.querySelector("#ne-criar").addEventListener("click", () => {
+        const nome = el.querySelector("#ne-nome").value.trim();
+        const ini = el.querySelector("#ne-iniciativa").value;
+        erro("ne-nome", nome ? "" : "Informe o nome da entrega.");
+        erro("ne-iniciativa", ini ? "" : "Escolha a Iniciativa.");
+        if (!nome || !ini) return;
+        location.href = `entrega.html?id=${encodeURIComponent(addEntrega(ini, nome))}`;
+    });
+    modal.show();
+}
+
+document.addEventListener("click", (e) => {
+    if (e.target.closest("#nova-entrega")) abrirNovaEntrega();
 });
 
 /** Monta a tela uma vez: a barra de filtros fica de pé, e só a faixa e o corpo da tabela se refazem. */
@@ -75,6 +151,7 @@ function montar() {
                     <tr>
                         <th>Entrega</th>
                         <th style="width:15rem">Iniciativa</th>
+                        <th style="width:12rem">Categoria</th>
                         <th style="width:9rem">Unidade</th>
                         ${ANOS.map((a) => `<th class="num" style="width:4.5rem">${a}</th>`).join("")}
                         <th style="width:12rem">Território</th>
@@ -104,13 +181,17 @@ function render() {
     ]);
     document.getElementById("corpo-entregas").innerHTML =
         ls.length === 0
-            ? `<tr><td colspan="${ANOS.length + 7}" class="text-center text-muted py-4 fs-12">Nenhuma Entrega corresponde ao filtro. Crie a primeira dentro de uma Iniciativa.</td></tr>`
+            ? `<tr><td colspan="${ANOS.length + 8}" class="text-center text-muted py-4 fs-12">Nenhuma Entrega corresponde ao filtro. Crie a primeira dentro de uma Iniciativa.</td></tr>`
             : ls
                   .map(
                       (l) => `
                     <tr>
                         <td><a href="entrega.html?id=${l.entrega.id}" class="fw-medium">${esc(l.entrega.nome || "Sem nome")}</a></td>
                         <td class="fs-12 text-muted">${esc(l.ini.nome)}</td>
+                        <td class="fs-12">${(() => {
+                            const c = categoriaDaEntrega(l.entrega);
+                            return c ? `${esc(c.id)}. ${esc(c.nome)}${(l.entrega.subentregas ?? []).length ? `<div class="fs-xxs text-muted">${l.entrega.subentregas.length} subentrega(s)</div>` : ""}` : '<span class="text-muted">sem categoria</span>';
+                        })()}</td>
                         <td class="fs-12">${esc(l.entrega.unidadeMedida || "—")}</td>
                         ${ANOS.map((a) => `<td class="num">${l.entrega.metas[a] ?? '<span class="text-muted">—</span>'}</td>`).join("")}
                         <td class="fs-12">${esc(TERRITORIO_LABEL[l.entrega.territorio.tipo] ?? "—")}</td>
