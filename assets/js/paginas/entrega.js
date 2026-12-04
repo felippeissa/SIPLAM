@@ -9,6 +9,8 @@
  *    análise e nunca era perguntado ao órgão.
  */
 import { obterEstado, updEntrega, toggleProjeto, toggleAcao } from "../dados/store.js";
+import { confirmarAcao, confirmarSalvarEdicao } from "../confirmar.js";
+import { avisar } from "../toast.js";
 import { ANOS, REGIOES, UNIDADES, PROJETOS } from "../dados/seed.js";
 import {
     podeEditar,
@@ -65,7 +67,7 @@ function metasDasSubentregas(e, cat) {
 function gravarSubentregas(entrega, subentregas) {
     const cat = categoriaDaEntrega(entrega);
     const r = metasDasSubentregas({ ...entrega, subentregas }, cat);
-    updEntrega(entrega.id, {
+    alterar({
         subentregas,
         metas: r.metas,
         metas2: r.metas2,
@@ -78,12 +80,24 @@ const id = new URLSearchParams(location.search).get("id");
 
 let avisoAcao = null;
 
+/*
+ * O padrão das fichas do sistema (o mesmo da Iniciativa): as alterações ficam num rascunho até a pessoa clicar em
+ * Salvar, e Cancelar as descarta. Vincular ou desvincular Ações e Projetos também só vale no Salvar.
+ */
+let rascunho = {};
+const acoesPendentes = new Set();
+const projetosPendentes = new Set();
+const atual = () => {
+    const salva = estado.entregas.find((x) => x.id === id);
+    return salva ? { ...salva, ...rascunho } : null;
+};
+const haAlteracao = () => Object.keys(rascunho).length > 0 || acoesPendentes.size > 0 || projetosPendentes.size > 0;
+const alterar = (patch) => Object.assign(rascunho, patch);
+const alternar = (conjunto, valor) => (conjunto.has(valor) ? conjunto.delete(valor) : conjunto.add(valor));
+
+/** Mostra que há alterações ainda não salvas. */
 function avisarSalvo() {
-    const el = document.getElementById("aviso-salvo");
-    if (!el) return;
-    el.classList.remove("d-none");
-    clearTimeout(avisarSalvo.t);
-    avisarSalvo.t = setTimeout(() => el.classList.add("d-none"), 1500);
+    document.getElementById("aviso-salvo")?.classList.toggle("d-none", !haAlteracao());
 }
 
 /** Sugestão do sistema a partir da unidade de medida e do nome (T6.6.14). */
@@ -97,7 +111,7 @@ function comportamentoSugerido(e) {
 }
 
 function render() {
-    const e = estado.entregas.find((x) => x.id === id);
+    const e = atual();
     if (!e) {
         document.getElementById("conteudo").innerHTML = `
         <div class="text-center py-5">
@@ -145,10 +159,17 @@ function render() {
                 <div class="d-flex flex-wrap align-items-center gap-2 fs-13 text-muted">
                     ${chip(sit.texto, sit.tom)}
                     ${editavel ? "" : `<span>edição bloqueada — Iniciativa ${esc(ini?.status.replace("_", " "))}</span>`}
-                    <span id="aviso-salvo" class="d-none">${chip("alterações salvas", "ok")}</span>
+                    <span id="aviso-salvo" class="${haAlteracao() ? "" : "d-none"}">${chip("alterações não salvas", "alerta")}</span>
                 </div>
             </div>
-            <a href="iniciativa.html?id=${ini?.id}" class="btn btn-terciario"><i class="ti ti-arrow-left me-1"></i>Voltar à Iniciativa</a>
+            <div class="d-flex flex-wrap gap-16 align-items-center">
+                ${
+                    editavel
+                        ? `<button type="button" class="btn btn-outline-primary" id="cancelar-edicao">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="salvar-edicao">Salvar</button>`
+                        : `<a href="iniciativa.html?id=${ini?.id}" class="btn btn-primary">Voltar à Iniciativa</a>`
+                }
+            </div>
         </div>
     </div>
 
@@ -436,7 +457,7 @@ function render() {
                         ? '<p class="fs-12 text-muted mb-0">Nenhum Projeto do seu órgão no GOMAP.</p>'
                         : disponiveis
                               .map((p) => {
-                                  const vinculado = projetos.some((v) => v.id === p.id);
+                                  const vinculado = projetos.some((v) => v.id === p.id) !== projetosPendentes.has(p.id);
                                   const d = vinculado ? descompassoProjeto(estado, p.id) : null;
                                   return `
                 <div class="form-check border-bottom py-2">
@@ -492,7 +513,7 @@ function render() {
                     <tbody>
                         ${catalogo
                             .map(({ acao, total, entregaId }) => {
-                                const nesta = entregaId === e.id;
+                                const nesta = (entregaId === e.id) !== acoesPendentes.has(acao.id);
                                 const outra = entregaId && entregaId !== e.id;
                                 const entregaOutra = outra ? estado.entregas.find((x) => x.id === entregaId) : null;
                                 return `<tr>
@@ -565,50 +586,50 @@ document.addEventListener("input", (e) => {
     const campos = { "f-nome": "nome", "f-descricao": "descricao", "f-comprovacao": "metodoComprovacao" };
     const campo = campos[e.target.id];
     if (campo) {
-        updEntrega(id, { [campo]: e.target.value });
+        alterar({ [campo]: e.target.value });
         return avisarSalvo();
     }
 
     // Texto e números digitados: grava sem redesenhar, para não tirar o cursor do campo.
-    const entregaAtual = estado.entregas.find((x) => x.id === id);
+    const entregaAtual = atual();
     if (e.target.dataset.attr) {
-        updEntrega(id, { atributos: { ...(entregaAtual.atributos ?? {}), [e.target.dataset.attr]: e.target.value } });
+        alterar({ atributos: { ...(entregaAtual.atributos ?? {}), [e.target.dataset.attr]: e.target.value } });
         return avisarSalvo();
     }
     if (e.target.dataset.meta2) {
-        updEntrega(id, { metas2: { ...(entregaAtual.metas2 ?? {}), [e.target.dataset.meta2]: e.target.value === "" ? null : Number(e.target.value) } });
+        alterar({ metas2: { ...(entregaAtual.metas2 ?? {}), [e.target.dataset.meta2]: e.target.value === "" ? null : Number(e.target.value) } });
         return avisarSalvo();
     }
     for (const [chave, colecao] of [["cesta", "cesta"], ["marco", "marcos"]]) {
         if (e.target.dataset[chave] !== undefined && e.target.tagName === "INPUT") {
             const lista = [...(entregaAtual[colecao] ?? [])];
             lista[Number(e.target.dataset[chave])] = { ...lista[Number(e.target.dataset[chave])], [e.target.dataset.campo]: e.target.value };
-            updEntrega(id, { [colecao]: lista });
+            alterar({ [colecao]: lista });
             return avisarSalvo();
         }
     }
     if (e.target.dataset.sub !== undefined && e.target.tagName === "INPUT" && e.target.dataset.campo === "nome") {
         const lista = [...(entregaAtual.subentregas ?? [])];
         lista[Number(e.target.dataset.sub)] = { ...lista[Number(e.target.dataset.sub)], nome: e.target.value };
-        updEntrega(id, { subentregas: lista });
+        alterar({ subentregas: lista });
         return avisarSalvo();
     }
 
     if (e.target.dataset.meta) {
-        const entrega = estado.entregas.find((x) => x.id === id);
+        const entrega = atual();
         const metas = { ...entrega.metas, [e.target.dataset.meta]: e.target.value === "" ? null : Number(e.target.value) };
-        updEntrega(id, { metas });
+        alterar({ metas });
         avisarSalvo();
     }
 });
 
 document.addEventListener("change", (e) => {
-    const entrega = estado.entregas.find((x) => x.id === id);
+    const entrega = atual();
 
     if (e.target.id === "f-categoria") {
         const cat = CATEGORIAS_ENTREGA.find((c) => c.id === e.target.value);
         const escopoAtual = entrega.territorio.tipo === "territorializavel" ? "regional" : entrega.territorio.tipo;
-        updEntrega(id, {
+        alterar({
             categoria: e.target.value,
             // A categoria decide se a Entrega nasce como pacote de Subentregas e quais escopos valem.
             possuiSubentregas: cat ? cat.subentregas !== "facultativa" : false,
@@ -618,13 +639,13 @@ document.addEventListener("change", (e) => {
         return render();
     }
     if (e.target.dataset.attr) {
-        updEntrega(id, { atributos: { ...(entrega.atributos ?? {}), [e.target.dataset.attr]: e.target.value } });
+        alterar({ atributos: { ...(entrega.atributos ?? {}), [e.target.dataset.attr]: e.target.value } });
         avisarSalvo();
         return;
     }
     if (e.target.id === "f-possui-sub") {
-        updEntrega(id, { possuiSubentregas: e.target.checked });
-        if (e.target.checked) gravarSubentregas(estado.entregas.find((x) => x.id === id), entrega.subentregas ?? []);
+        alterar({ possuiSubentregas: e.target.checked });
+        if (e.target.checked) gravarSubentregas(atual(), entrega.subentregas ?? []);
         avisarSalvo();
         return render();
     }
@@ -637,44 +658,44 @@ document.addEventListener("change", (e) => {
         return render();
     }
     if (e.target.id === "f-usa-cesta") {
-        updEntrega(id, { usaCesta: e.target.checked });
+        alterar({ usaCesta: e.target.checked });
         avisarSalvo();
         return render();
     }
     if (e.target.dataset.cesta !== undefined && e.target.tagName === "SELECT") {
         const lista = [...(entrega.cesta ?? [])];
         lista[Number(e.target.dataset.cesta)] = { ...lista[Number(e.target.dataset.cesta)], [e.target.dataset.campo]: e.target.value };
-        updEntrega(id, { cesta: lista });
+        alterar({ cesta: lista });
         return avisarSalvo();
     }
     if (e.target.dataset.marco !== undefined && e.target.dataset.campo === "peso") return render();
     if (e.target.id === "f-exige-orc") {
-        updEntrega(id, { exigeOrcamento: e.target.checked });
+        alterar({ exigeOrcamento: e.target.checked });
         avisarSalvo();
         return render();
     }
     if (e.target.dataset.municipio !== undefined) {
         const municipios = [...document.querySelectorAll("[data-municipio]:checked")].map((m) => m.value);
         const regioes = [...new Set(municipios.map(regiaoDoMunicipio).filter(Boolean))];
-        updEntrega(id, { territorio: { ...entrega.territorio, municipios, regioes } });
+        alterar({ territorio: { ...entrega.territorio, municipios, regioes } });
         avisarSalvo();
         return render();
     }
 
     if (e.target.id === "f-unidade") {
-        updEntrega(id, { unidadeMedida: e.target.value });
+        alterar({ unidadeMedida: e.target.value });
         avisarSalvo();
         return render();
     }
 
     if (e.target.name === "comportamento") {
-        updEntrega(id, { comportamento: e.target.value, comportamentoValidado: false });
+        alterar({ comportamento: e.target.value, comportamentoValidado: false });
         avisarSalvo();
         return render();
     }
 
     if (e.target.id === "validado") {
-        updEntrega(id, {
+        alterar({
             comportamentoValidado: e.target.checked,
             comportamento: entrega.comportamento ?? comportamentoSugerido(entrega),
         });
@@ -686,7 +707,7 @@ document.addEventListener("change", (e) => {
         const tipo = e.target.value;
         // Com Subentregas, o território vem delas; sem elas, troca de escopo recomeça a escolha.
         const comSub = !!entrega.possuiSubentregas && tipo !== "estadual";
-        updEntrega(id, {
+        alterar({
             territorio: {
                 tipo,
                 regioes: comSub ? entrega.territorio.regioes ?? [] : tipo === "regional" && entrega.territorio.tipo !== "municipal" ? entrega.territorio.regioes ?? [] : [],
@@ -699,30 +720,26 @@ document.addEventListener("change", (e) => {
 
     if (e.target.dataset.regiao !== undefined) {
         const regioes = [...document.querySelectorAll("[data-regiao]:checked")].map((r) => r.value);
-        updEntrega(id, { territorio: { ...entrega.territorio, regioes } });
+        alterar({ territorio: { ...entrega.territorio, regioes } });
         avisarSalvo();
         return render();
     }
 
     if (e.target.name === "gomap") {
-        updEntrega(id, { gomap: e.target.value });
+        alterar({ gomap: e.target.value });
         avisarSalvo();
         return render();
     }
 
     if (e.target.dataset.projeto) {
-        toggleProjeto(id, e.target.dataset.projeto);
+        alternar(projetosPendentes, e.target.dataset.projeto);
+        avisarSalvo();
         return render();
     }
 
     if (e.target.dataset.acao) {
-        const r = toggleAcao(id, e.target.dataset.acao);
-        if (!r.ok) {
-            const outra = estado.entregas.find((x) => x.id === r.entregaId);
-            avisoAcao = `Esta Ação já financia a Entrega “${outra?.nome ?? "outra"}”. Uma Ação financia no máximo uma Entrega — desvincule lá antes de vincular aqui.`;
-        } else {
-            avisoAcao = null;
-        }
+        alternar(acoesPendentes, e.target.dataset.acao);
+        avisarSalvo();
         render();
     }
 });
@@ -731,7 +748,7 @@ render();
 
 /* Adicionar e remover linhas de Subentregas, Cesta e Marcos. */
 document.addEventListener("click", (ev) => {
-    const entrega = estado.entregas.find((x) => x.id === id);
+    const entrega = atual();
     if (!entrega) return;
     const alvo = (sel) => ev.target.closest(sel);
     if (alvo("[data-sub-add]")) {
@@ -744,21 +761,59 @@ document.addEventListener("click", (ev) => {
         return render();
     }
     if (alvo("[data-cesta-add]")) {
-        updEntrega(id, { cesta: [...(entrega.cesta ?? []), { nome: "", tipo: TIPOS_METRICA[0], unidade: "", agregacao: AGREGACOES[0] }] });
+        alterar({ cesta: [...(entrega.cesta ?? []), { nome: "", tipo: TIPOS_METRICA[0], unidade: "", agregacao: AGREGACOES[0] }] });
         return render();
     }
     const cestaDel = alvo("[data-cesta-del]");
     if (cestaDel) {
-        updEntrega(id, { cesta: (entrega.cesta ?? []).filter((_, i) => i !== Number(cestaDel.dataset.cestaDel)) });
+        alterar({ cesta: (entrega.cesta ?? []).filter((_, i) => i !== Number(cestaDel.dataset.cestaDel)) });
         return render();
     }
     if (alvo("[data-marco-add]")) {
-        updEntrega(id, { marcos: [...(entrega.marcos ?? []), { nome: "", peso: "" }] });
+        alterar({ marcos: [...(entrega.marcos ?? []), { nome: "", peso: "" }] });
         return render();
     }
     const marcoDel = alvo("[data-marco-del]");
     if (marcoDel) {
-        updEntrega(id, { marcos: (entrega.marcos ?? []).filter((_, i) => i !== Number(marcoDel.dataset.marcoDel)) });
+        alterar({ marcos: (entrega.marcos ?? []).filter((_, i) => i !== Number(marcoDel.dataset.marcoDel)) });
         return render();
     }
+});
+
+/* Salvar e Cancelar, no topo da ficha (padrão das fichas do sistema). */
+document.addEventListener("click", async (ev) => {
+    if (ev.target.closest("#cancelar-edicao")) {
+        if (haAlteracao() && !(await confirmarAcao({ titulo: "Cancelar edição?", texto: "As alterações feitas não serão salvas." }))) return;
+        const voltar = `iniciativa.html?id=${atual()?.iniciativaId ?? ""}`;
+        rascunho = {};
+        acoesPendentes.clear();
+        projetosPendentes.clear();
+        location.href = voltar;
+        return;
+    }
+    if (ev.target.closest("#salvar-edicao")) {
+        if (!(await confirmarSalvarEdicao())) return;
+        if (Object.keys(rascunho).length) updEntrega(id, rascunho);
+        for (const p of projetosPendentes) toggleProjeto(id, p);
+        avisoAcao = null;
+        for (const a of acoesPendentes) {
+            const r = toggleAcao(id, a);
+            if (!r.ok) {
+                const outra = estado.entregas.find((x) => x.id === r.entregaId);
+                avisoAcao = `Uma das Ações já financia a Entrega “${outra?.nome ?? "outra"}”. Uma Ação financia no máximo uma Entrega — desvincule lá antes de vincular aqui.`;
+            }
+        }
+        rascunho = {};
+        acoesPendentes.clear();
+        projetosPendentes.clear();
+        render();
+        avisar("Entrega atualizada com sucesso.");
+    }
+});
+
+// Sair da ficha com alterações não salvas pede confirmação do navegador.
+window.addEventListener("beforeunload", (ev) => {
+    if (!haAlteracao()) return;
+    ev.preventDefault();
+    ev.returnValue = "";
 });
