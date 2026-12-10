@@ -6,9 +6,9 @@
  * equipe e os documentos. Só leitura: editar o plano é no cadastro.
  */
 import { situacaoPpa, ppaCorrente, updPpa, updPrograma, SITUACOES_PPA, eventosDeAuditoria } from "../dados/store.js";
-import { recursosDaIniciativa, moeda } from "../dados/regras.js";
+import { recursosDaIniciativa, moeda, DISPONIBILIZACAO_LABEL } from "../dados/regras.js";
 import { montarShell, barraTitulo, somenteLeitura, perfilAtual, visaoAtual, url } from "../shell.js";
-import { esc, chip, criarPaginacao } from "../ui.js";
+import { esc, chip, criarPaginacao, contagemComNomes } from "../ui.js";
 import { confirmarExclusao } from "../confirmar.js";
 import { avisar } from "../toast.js";
 import { seloDoIcone } from "../icone-programa.js";
@@ -149,47 +149,75 @@ function render() {
                 <button type="button" class="btn btn-sm btn-icon btn-terciario" data-marcar="${esc(p.id)}" title="Adicionar etiquetas" aria-label="Adicionar etiquetas a ${esc(p.nome)}"><i class="ti ti-tag-plus fs-16"></i></button>
             </div></td>`;
     const abaProgramas = tabela(
-        ["Etiqueta", "Programa", "Eixo", "Iniciativas", "Previsto"],
+        ["Etiqueta", "Programa", "Iniciativas", "Previsto", "Disponibilização"],
         programas.map(
             (p) => `<tr data-eixo="${esc(p.eixo ?? "")}" data-marcadores="${esc((p.marcadorIds ?? []).join(","))}">
             <td>${selosDeMarcadores(p.marcadorIds, estado, p.marcadorObs)}</td>
-            <td><div class="d-flex align-items-center gap-2">${seloDoIcone(p)}<div><span class="fw-medium">${esc(p.nome)}</span><span class="d-block fs-12 text-muted">${esc(p.codigo ?? "")}</span></div></div></td>
-            <td class="text-end">${esc(p.eixo || "—")}</td><td class="text-end">${iniciativasDo(p.id).length}</td><td class="text-end">${moeda(previstoDo(p.id))}</td>${acoesDoPrograma(p)}</tr>`
+            <td><div class="d-flex align-items-center gap-2">${seloDoIcone(p)}<div><a href="${url(`programa.html?id=${p.id}`)}" class="fw-medium">${esc(p.nome)}</a><span class="d-block fs-12 text-muted">${esc([p.codigo, p.eixo].filter(Boolean).join(" - "))}</span></div></div></td>
+            <td class="text-end">${contagemComNomes(iniciativasDo(p.id).map((i) => i.nome))}</td><td class="text-end">${moeda(previstoDo(p.id))}</td><td class="text-end">${chip(DISPONIBILIZACAO_LABEL[p.disponibilizacao ?? "em_estruturacao"], p.disponibilizacao === "disponivel" || p.disponibilizacao === "vigente" ? "ok" : "neutro")}</td>${acoesDoPrograma(p)}</tr>`
         ),
         "Este plano ainda não tem Programas.",
         { esquerda: 2, acoes: "6rem" }
     );
+    const nomes = (lista) => lista.map((r) => r.nome);
+    const nomeDe = (colecao, rid) => (estado[colecao] ?? []).find((r) => r.id === rid)?.nome;
+    const celNome = (r) => `<td><span class="fw-medium">${esc(r.nome ?? r.titulo ?? "—")}</span><span class="d-block fs-12 text-muted">${esc(r.descricao ?? r.justificativa ?? "")}</span></td>`;
+    const num = (conteudo) => `<td class="text-end">${conteudo}</td>`;
+    const somaPrevisto = (lista) => moeda(lista.reduce((t, p) => t + previstoDo(p.id), 0));
+
     const abaEixos = tabela(
-        ["Eixo", "Programas"],
-        eixos.map(
-            (e) => `<tr><td><span class="fw-medium">${esc(e.nome)}</span><span class="d-block fs-12 text-muted">${esc(e.descricao ?? "")}</span></td>
-            <td class="text-end">${programas.filter((p) => p.eixo === e.nome).length}</td>${editar("central-eixo", e.id)}</tr>`
-        ),
+        ["Eixo", "Objetivos", "Programas", "Previsto"],
+        eixos.map((e) => {
+            const doEixo = programas.filter((p) => p.eixo === e.nome);
+            return `<tr>${celNome(e)}${num(contagemComNomes(nomes(objetivos.filter((o) => o.eixoId === e.id))))}${num(contagemComNomes(nomes(doEixo)))}${num(somaPrevisto(doEixo))}${editar("central-eixo", e.id)}</tr>`;
+        }),
         "Este plano ainda não tem Eixos."
     );
     const abaObjetivos = tabela(
-        ["Objetivo estratégico", "Programas"],
-        objetivos.map(
-            (o) => `<tr><td class="fw-medium">${esc(o.nome)}</td>
-            <td class="text-end">${programas.filter((p) => p.objetivoEstrategico === o.nome).length}</td>${editar("central-objetivo", o.id)}</tr>`
-        ),
-        "Este plano ainda não tem Objetivos estratégicos."
+        ["Objetivo estratégico", "Eixo", "Programas", "Previsto"],
+        objetivos.map((o) => {
+            const dele = programas.filter((p) => p.objetivoEstrategico === o.nome);
+            const eixo = nomeDe("eixos", o.eixoId) ?? "";
+            return `<tr data-eixo="${esc(eixo)}">${celNome(o)}<td>${esc(eixo || "—")}</td>${num(contagemComNomes(nomes(dele)))}${num(somaPrevisto(dele))}${editar("central-objetivo", o.id)}</tr>`;
+        }),
+        "Este plano ainda não tem Objetivos estratégicos.",
+        { esquerda: 2 }
     );
 
-    // Os demais cadastros do plano: só o nome e, quando há, a descrição.
-    const simples = (lista, rotulo, semDados, pasta) =>
-        tabela(
-            [rotulo],
-            lista.map(
-                (r) => `<tr><td><span class="fw-medium">${esc(r.nome ?? r.titulo ?? "—")}</span><span class="d-block fs-12 text-muted">${esc(r.descricao ?? r.justificativa ?? "")}</span></td>${editar(pasta, r.id)}</tr>`
-            ),
-            semDados
-        );
     const causas = (estado.causas ?? []).filter(doPlano);
     const problemas = (estado.problemas ?? []).filter(doPlano);
     // Indicador não nasce com o plano: chega a ele pelos Programas que o usam.
     const usados = new Set(programas.flatMap((p) => p.indicadorIds ?? []));
     const indicadores = (estado.indicadores ?? []).filter((i) => doPlano(i) || usados.has(i.id));
+
+    const abaCausas = tabela(
+        ["Causa", "Subcausas", "Problemas", "Iniciativas"],
+        causas.map((c) => {
+            const subs = (c.subcausaIds ?? []).map((x) => nomeDe("subcausas", x)).filter(Boolean);
+            const probs = problemas.filter((p) => (p.causaIds ?? []).includes(c.id));
+            const inis = (c.iniciativaIds ?? []).map((x) => nomeDe("iniciativas", x)).filter(Boolean);
+            return `<tr>${celNome(c)}${num(contagemComNomes(subs))}${num(contagemComNomes(nomes(probs)))}${num(contagemComNomes(inis))}${editar("central-causa", c.id)}</tr>`;
+        }),
+        "Este plano ainda não tem Causas."
+    );
+    const abaIndicadores = tabela(
+        ["Indicador", "Tipo", "Unidade", "Linha de base", `Meta ${ppa.ultimoAno}`],
+        indicadores.map((ind) => {
+            const meta = (ind.metas ?? []).find?.((m) => String(m.referencia) === String(ppa.ultimoAno));
+            return `<tr>${celNome(ind)}<td>${esc(ind.tipo || "—")}</td><td>${esc(ind.unidade || "—")}</td>${num(esc(ind.linhaBase || "—"))}${num(esc(meta?.valor || "—"))}${editar("central-indicador", ind.id)}</tr>`;
+        }),
+        "Este plano ainda não tem Indicadores.",
+        { esquerda: 3 }
+    );
+    const abaProblemas = tabela(
+        ["Problema", "Causas", "Programas"],
+        problemas.map((pb) => {
+            const suas = (pb.causaIds ?? []).map((x) => nomeDe("causas", x)).filter(Boolean);
+            const progs = programas.filter((p) => p.problemaId === pb.id || (!p.problemaId && pb.id === `pb-${p.id}`));
+            return `<tr>${celNome(pb)}${num(contagemComNomes(suas))}${num(contagemComNomes(nomes(progs)))}${editar("central-problema", pb.id)}</tr>`;
+        }),
+        "Este plano ainda não tem Problemas."
+    );
 
     // Cada aba tem o seu filtro: busca por texto e, nos Programas, também por eixo.
     const eixosDosProgramas = [...new Set(programas.map((p) => p.eixo).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
@@ -234,6 +262,20 @@ function render() {
                         <i class="ti ti-search app-search-icon text-muted"></i>
                     </div>
                 </div>
+                ${
+                    idAba === "t-objetivos"
+                        ? `<div class="filtro-campo">
+                    <label class="form-label">Eixo</label>
+                    <div class="app-search">
+                        <select class="form-select form-control" data-eixo aria-label="Filtrar por eixo">
+                            <option value="">Selecione</option>
+                            ${eixos.map((e) => `<option value="${esc(e.nome)}">${esc(e.nome)}</option>`).join("")}
+                        </select>
+                        <i class="ti ti-layout-grid app-search-icon text-muted"></i>
+                    </div>
+                </div>`
+                        : ""
+                }
                 ${
                     idAba === "t-programas"
                         ? `<div class="filtro-campo">
@@ -374,9 +416,9 @@ function render() {
                         <div class="tab-pane fade active show" id="t-programas" role="tabpanel">${filtroDaAba("t-programas")}${abaProgramas}</div>
                         <div class="tab-pane fade" id="t-eixos" role="tabpanel">${filtroDaAba("t-eixos")}${abaEixos}</div>
                         <div class="tab-pane fade" id="t-objetivos" role="tabpanel">${filtroDaAba("t-objetivos")}${abaObjetivos}</div>
-                        <div class="tab-pane fade" id="t-causas" role="tabpanel">${filtroDaAba("t-causas")}${simples(causas, "Causa", "Este plano ainda não tem Causas.", "central-causa")}</div>
-                        <div class="tab-pane fade" id="t-indicadores" role="tabpanel">${filtroDaAba("t-indicadores")}${simples(indicadores, "Indicador", "Este plano ainda não tem Indicadores.", "central-indicador")}</div>
-                        <div class="tab-pane fade" id="t-problemas" role="tabpanel">${filtroDaAba("t-problemas")}${simples(problemas, "Problema", "Este plano ainda não tem Problemas.", "central-problema")}</div>
+                        <div class="tab-pane fade" id="t-causas" role="tabpanel">${filtroDaAba("t-causas")}${abaCausas}</div>
+                        <div class="tab-pane fade" id="t-indicadores" role="tabpanel">${filtroDaAba("t-indicadores")}${abaIndicadores}</div>
+                        <div class="tab-pane fade" id="t-problemas" role="tabpanel">${filtroDaAba("t-problemas")}${abaProblemas}</div>
                         <div class="tab-pane fade" id="t-documentos" role="tabpanel">${abaDocumentos}</div>
                     </div>
                 </div>

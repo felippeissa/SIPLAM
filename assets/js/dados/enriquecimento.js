@@ -369,7 +369,7 @@ export function garantirTramitacaoDasIniciativas(base) {
     };
     const DATAS = ["02/03/2027 09:15", "18/03/2027 17:00", "22/03/2027 10:30", "29/03/2027 15:40"];
     // Refaz só o passado de exemplo; o que foi registrado de verdade permanece, depois dele.
-    const reais = (base.tramitacao ?? []).filter((t) => !String(t.id).startsWith("tr-ex-"));
+    const reais = (base.tramitacao ?? []).filter((t) => !String(t.id).startsWith("tr-ex-") || String(t.id).startsWith("tr-ex-ent-"));
     base.tramitacao = [];
     // Devoluções e divergências de exemplo precisam de motivo: é o que a coluna Justificativa mostra.
     for (const ini of base.iniciativas ?? []) {
@@ -401,4 +401,54 @@ export function garantirTramitacaoDasIniciativas(base) {
         });
     }
     base.tramitacao.push(...reais);
+}
+
+/* ---------- fluxo da Entrega: status e histórico de exemplo ---------- */
+/**
+ * As Entregas de exemplo nascem no mesmo ponto do fluxo da Iniciativa a que pertencem, com o passado montado a partir
+ * disso (datas e nomes de demonstração). Roda uma vez; o que acontecer depois é registrado de verdade.
+ */
+export function garantirFluxoDasEntregas(base) {
+    if (base.fluxoEntregas === 1) return;
+    base.fluxoEntregas = 1;
+    const CAMINHOS = {
+        em_preenchimento: ["em_preenchimento"],
+        enviada: ["em_preenchimento", "enviada"],
+        em_analise: ["em_preenchimento", "enviada", "em_analise"],
+        devolvida: ["em_preenchimento", "enviada", "em_analise", "devolvida"],
+        validada: ["em_preenchimento", "enviada", "em_analise", "validada"],
+    };
+    const DATAS = ["05/11/2026 10:10", "19/11/2026 16:30", "23/11/2026 09:20", "01/12/2026 14:05"];
+    const setorial = (orgao) => (base.usuarios ?? []).find((u) => u.situacao === "aprovado" && u.orgao === orgao)?.nome ?? "Ana Paula Moreira";
+    base.tramitacao ??= [];
+    for (const e of base.entregas ?? []) {
+        if (e.status) continue;
+        const ini = (base.iniciativas ?? []).find((i) => i.id === e.iniciativaId);
+        const status = CAMINHOS[ini?.status] ? ini.status : "em_preenchimento";
+        e.status = status;
+        e.versao = 1;
+        e.atualizadoEm = ini?.atualizadoEm ?? "";
+        if (status === "validada") e.avaliacao = null;
+        if (status === "devolvida") {
+            e.justificativaDevolucao = "Metas: conferir os valores de 2029 e 2030. · Unidades de medida: incluir uma unidade de acompanhamento.";
+            e.avaliacao = {
+                metas: { decisao: "reprovado", justificativa: "Conferir os valores de 2029 e 2030.", rotulo: "Metas" },
+                unidades: { decisao: "reprovado", justificativa: "Incluir uma unidade de acompanhamento.", rotulo: "Unidades de medida" },
+                informacoes: { decisao: "ok", justificativa: "", rotulo: "Informações da entrega" },
+            };
+        }
+        CAMINHOS[status].forEach((para, i) => {
+            const doOrgao = ["em_preenchimento", "enviada"].includes(para);
+            base.tramitacao.push({
+                id: `tr-ex-ent-${e.id}-${i}`,
+                entregaId: e.id,
+                quando: DATAS[i],
+                de: i ? CAMINHOS[status][i - 1] : "",
+                para,
+                setorial: doOrgao ? setorial(ini?.orgao) : "",
+                central: doOrgao ? "" : "Maria Fonseca",
+                justificativa: para === "devolvida" ? e.justificativaDevolucao : "",
+            });
+        });
+    }
 }

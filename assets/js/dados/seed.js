@@ -290,6 +290,7 @@ const ACOES = [
   { id: "2245", codigo: "2245", nome: "Atendimento e acompanhamento continuado da pessoa idosa", orgao: ORGAO_SETORIAL, situacao: "Ativa" },
   { id: "2250", codigo: "2250", nome: "Prote\xE7\xE3o \xE0 pessoa idosa em situa\xE7\xE3o de viol\xEAncia", orgao: ORGAO_SETORIAL, situacao: "Ativa" },
   { id: "2260", codigo: "2260", nome: "Inclus\xE3o produtiva da juventude", orgao: ORGAO_SETORIAL, situacao: "Ativa" },
+  { id: "2270", codigo: "2270", nome: "Intermedia\xE7\xE3o e encaminhamento ao primeiro emprego", orgao: ORGAO_SETORIAL, situacao: "Ativa" },
   { id: "2310", codigo: "2310", nome: "Compra institucional da agricultura familiar", orgao: "Secretaria de Agricultura", situacao: "Ativa" },
   { id: "2315", codigo: "2315", nome: "Log\xEDstica de abastecimento alimentar", orgao: "Secretaria de Agricultura", situacao: "Ativa" },
   { id: "2045", codigo: "2045", nome: "Amplia\xE7\xE3o da capacidade hospitalar", orgao: "Secretaria de Sa\xFAde", situacao: "Ativa" },
@@ -610,7 +611,34 @@ const IPOFS = [
     projetoId: null,
     parcelas: parcelas("2240", "Opera\xE7\xF5es de Cr\xE9dito", "4490.61 \u2014 Aquisi\xE7\xE3o de im\xF3veis", serie(mi(6), mi(9), mi(9), mi(6)))
   }
-];
+,
+  {
+    id: "ip-3330-a",
+    codigo: "IPOF 2028.0207",
+    nome: "Atendimento e acolhimento da pessoa idosa em situa\xE7\xE3o de viol\xEAncia",
+    orgao: ORGAO_SETORIAL,
+    situacao: "Ativo",
+    projetoId: null,
+    parcelas: parcelas("2250", "Tesouro Estadual", "3390.39 \u2014 Servi\xE7os de terceiros", serie(mi(1.8), mi(2.2), mi(2.5), mi(2.5)))
+  },
+  {
+    id: "ip-3340-a",
+    codigo: "IPOF 2028.0208",
+    nome: "Cursos e bolsas de inclus\xE3o produtiva da juventude",
+    orgao: ORGAO_SETORIAL,
+    situacao: "Ativo",
+    projetoId: null,
+    parcelas: parcelas("2260", "Tesouro Estadual", "3390.36 \u2014 Outros servi\xE7os de terceiros", serie(mi(3), mi(4), mi(5), mi(5)))
+  },
+  {
+    id: "ip-3350-a",
+    codigo: "IPOF 2028.0209",
+    nome: "Rede estadual de intermedia\xE7\xE3o de vagas de primeiro emprego",
+    orgao: ORGAO_SETORIAL,
+    situacao: "Ativo",
+    projetoId: null,
+    parcelas: parcelas("2270", "Recursos Pr\xF3prios", "3390.39 \u2014 Servi\xE7os de terceiros", serie(mi(2), mi(2.8), mi(3.4), mi(3.4)))
+  }];
 const meta = (a, b, c, d) => porAno([a, b, c, d]);
 const SEDS = ORGAO_SETORIAL;
 const iniciativas = [

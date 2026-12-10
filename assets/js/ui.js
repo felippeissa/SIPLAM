@@ -124,6 +124,16 @@ export function menuDeAcoes(itens) {
     </div>`;
 }
 
+/** Um número que, com o mouse em cima (ou foco), mostra os nomes que ele conta. */
+export function contagemComNomes(nomes) {
+    if (!nomes.length) return '<span class="text-muted">0</span>';
+    if (!tooltipDelegado && window.bootstrap?.Tooltip) {
+        new bootstrap.Tooltip(document.body, { selector: "[data-lista-mais]", html: true });
+        tooltipDelegado = true;
+    }
+    return `<span class="badge bg-light text-body border fs-13 fw-normal" tabindex="0" data-lista-mais data-bs-placement="top" data-bs-title="${esc(nomes.map(esc).join("<br>"))}" aria-label="${nomes.length}: ${esc(nomes.join(", "))}">${nomes.length}</span>`;
+}
+
 export function listaResumida(nomes, vazio = '<span class="text-muted">—</span>') {
     if (!nomes.length) return vazio;
     if (!tooltipDelegado && window.bootstrap?.Tooltip) {

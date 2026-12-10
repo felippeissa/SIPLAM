@@ -8,7 +8,8 @@
  * Quem altera o estado deve fazê-lo pelas funções daqui — elas cuidam de
  * registrar evento, tocar a data de atualização e gravar.
  */
-import { enriquecerCadastros, garantirPerfilDosMarcadores, garantirClassificacaoDosMarcadores, garantirEntregasDoDot, garantirTramitacaoDasIniciativas } from "./enriquecimento.js";
+import { repovoarDados, repovoarIniciativas } from "./repovoamento.js";
+import { enriquecerCadastros, garantirPerfilDosMarcadores, garantirClassificacaoDosMarcadores, garantirEntregasDoDot, garantirTramitacaoDasIniciativas, garantirFluxoDasEntregas } from "./enriquecimento.js";
 import { garantirDimensoes } from "./dimensoes-marcador.js";
 import { garantirUnidadesDeMedida } from "./unidades-medida.js";
 import { garantirEntregasCompletas } from "./entregas-completas.js";
@@ -670,6 +671,9 @@ function carregar() {
     garantirEntregasDoDot(base);
     garantirTramitacaoDasIniciativas(base);
     garantirEntregasCompletas(base);
+    garantirFluxoDasEntregas(base);
+    repovoarDados(base);
+    repovoarIniciativas(base);
 
     return base;
 }
@@ -1482,7 +1486,7 @@ function registrarEvento(iniciativaId, autor, texto) {
  * Histórico de alterações da Iniciativa (matriz de mapeamento): cada transição de status com data e hora, de → para, o
  * responsável do setorial ou o da análise central (o lado que agiu) e a justificativa.
  */
-function registrarTransicao(ini, de, para, lado, justificativa = "") {
+function registrarTransicao(ini, de, para, lado, justificativa = "", chave = "iniciativaId") {
     const agora = new Date();
     // Sem usuário identificado, o setorial é a pessoa aprovada do órgão — nunca o analista da Central.
     let usuario = "";
@@ -1491,11 +1495,13 @@ function registrarTransicao(ini, de, para, lado, justificativa = "") {
     } catch (e) {
         /* navegador sem armazenamento */
     }
-    const doOrgao = (estado.usuarios ?? []).find((u) => u.situacao === "aprovado" && u.orgao === ini.orgao)?.nome;
-    const nome = lado === "setorial" ? usuario || doOrgao || ini.orgao : estado.analista || usuario || "Área Central";
+    // A Entrega não guarda o órgão: é o da Iniciativa a que pertence.
+    const orgao = ini.orgao ?? estado.iniciativas.find((i) => i.id === ini.iniciativaId)?.orgao;
+    const doOrgao = (estado.usuarios ?? []).find((u) => u.situacao === "aprovado" && u.orgao === orgao)?.nome;
+    const nome = lado === "setorial" ? usuario || doOrgao || orgao : estado.analista || usuario || "Área Central";
     (estado.tramitacao ??= []).push({
         id: `tr-${uid()}`,
-        iniciativaId: ini.id,
+        [chave]: ini.id,
         quando: `${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`,
         de,
         para,
@@ -1742,7 +1748,12 @@ export function addEntrega(iniciativaId, nome) {
         // DOT: a categoria vem depois, na ficha; até lá a Entrega fica "sem categoria".
         categoria: "",
         exigeOrcamento: true,
+        // Fluxo próprio, como o da Iniciativa: preenche e salva; envia à Central; ela valida ou devolve.
+        status: "em_preenchimento",
+        versao: 1,
+        atualizadoEm: hoje(),
     });
+    registrarTransicao(estado.entregas.at(-1), "", "em_preenchimento", "setorial", "", "entregaId");
     tocar(iniciativaId);
     gravar();
     return id;
@@ -1793,6 +1804,59 @@ export function toggleAcao(entregaId, acaoId) {
     estado.vinculosAcao.push({ id: `va-${uid()}`, entregaId, acaoId });
     gravar();
     return { ok: true };
+}
+
+
+/* ---------- Fluxo da Entrega (igual ao da Iniciativa) ---------- */
+
+export function enviarEntrega(id) {
+    const e = estado.entregas.find((x) => x.id === id);
+    if (!e) return;
+    const de = e.status;
+    const versao = (e.versao ?? 1) + (de === "devolvida" ? 1 : 0);
+    // O que a Central aprovou segue aprovado no reenvio; só o reprovado volta a ser avaliado.
+    const aprovados = Object.entries(e.avaliacao ?? {}).filter(([, a]) => a.decisao === "ok");
+    Object.assign(e, { status: "enviada", versao, enviadoEm: hoje(), atualizadoEm: hoje(), justificativaDevolucao: "", avaliacao: aprovados.length ? Object.fromEntries(aprovados) : null, avaliacaoRascunho: null });
+    registrarTransicao(e, de, "enviada", "setorial", "", "entregaId");
+    gravar();
+}
+
+export function iniciarAnaliseEntrega(id) {
+    const e = estado.entregas.find((x) => x.id === id);
+    if (!e) return;
+    const de = e.status;
+    Object.assign(e, { status: "em_analise", analista: estado.analista, atualizadoEm: hoje() });
+    registrarTransicao(e, de, "em_analise", "central", "", "entregaId");
+    gravar();
+}
+
+/** Avaliação da Central, grupo a grupo: um reprovado devolve a Entrega ao órgão; todos aprovados a validam. */
+export function avaliarEntrega(id, avaliacao, rotulos = {}) {
+    const e = estado.entregas.find((x) => x.id === id);
+    if (!e) return;
+    for (const [c, a] of Object.entries(avaliacao)) a.rotulo = rotulos[c] ?? c;
+    const reprovados = Object.entries(avaliacao).filter(([, a]) => a.decisao === "reprovado");
+    const resumo = reprovados.map(([c, a]) => `${rotulos[c] ?? c}: ${a.justificativa}`).join(" · ");
+    const de = e.status;
+    Object.assign(e, { status: reprovados.length ? "devolvida" : "validada", analista: estado.analista, atualizadoEm: hoje(), avaliacao, avaliacaoRascunho: null, justificativaDevolucao: resumo });
+    registrarTransicao(e, de, e.status, "central", resumo, "entregaId");
+    gravar();
+}
+
+export function salvarRascunhoDaAvaliacaoEntrega(id, rascunho) {
+    const e = estado.entregas.find((x) => x.id === id);
+    if (!e) return;
+    e.avaliacaoRascunho = JSON.parse(JSON.stringify(rascunho));
+    gravar();
+}
+
+export function reavaliarEntrega(id, justificativa = "") {
+    const e = estado.entregas.find((x) => x.id === id);
+    if (!e || e.status !== "validada") return;
+    const de = e.status;
+    Object.assign(e, { status: "em_analise", analista: estado.analista, atualizadoEm: hoje(), avaliacaoAnterior: e.avaliacao ?? null, avaliacao: null, avaliacaoRascunho: null, justificativaDevolucao: "" });
+    registrarTransicao(e, de, "em_analise", "central", justificativa, "entregaId");
+    gravar();
 }
 
 /* ---------- Programa ---------- */

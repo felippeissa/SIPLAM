@@ -1,5 +1,5 @@
 /**
- * Unidades de medida das Entregas (proposta "Entregas 2").
+ * Unidades de medida das Entregas.
  *
  * A unidade de medida é um cadastro à parte, como o indicador: criada uma vez e reaproveitada por várias Entregas —
  * o hospital gerido por OS e o mantido pelo Estado acompanham os mesmos "Leitos", e por isso ficam comparáveis no

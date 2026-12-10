@@ -1,6 +1,7 @@
 /**
  * Ficha da Entrega — preenchimento do órgão.
- * Porta `entrega.$id.tsx`.
+ * Porta `entrega.$id.tsx`. A unidade de medida é cadastro à parte (como o indicador), reaproveitável: a Entrega
+ * reúne várias e escolhe quais recebem meta no PPA.
  *
  * Corrige dois problemas do protótipo:
  *  - T6.6.9: vincular uma Ação já usada por outra Entrega falhava em silêncio;
@@ -8,7 +9,7 @@
  *  - T6.6.13: o campo gomap (sim/não/depois) existia no modelo, aparecia na
  *    análise e nunca era perguntado ao órgão.
  */
-import { obterEstado, updEntrega, toggleProjeto, toggleAcao } from "../dados/store.js";
+import { obterEstado, updEntrega, toggleProjeto, toggleAcao, enviarEntrega } from "../dados/store.js";
 import { confirmarAcao, confirmarSalvarEdicao } from "../confirmar.js";
 import { avisar } from "../toast.js";
 import { ANOS, REGIOES, UNIDADES, PROJETOS } from "../dados/seed.js";
@@ -25,10 +26,13 @@ import {
     moedaCurta,
     COMPORTAMENTOS,
     TERRITORIO_LABEL,
+    STATUS_CURTO,
 } from "../dados/regras.js";
 import { acoesDoOrgao, acoesDaEntrega, linhasDaEntrega, totalDaAcao } from "../dados/financeiro.js";
+import { catalogo } from "../catalogo.js";
 import { montarShell, barraTitulo, somenteLeitura } from "../shell.js";
-import { chip, esc, secao, faixaIndicadores } from "../ui.js";
+import { chip, statusChip, esc, secao, faixaIndicadores, menuDeAcoes } from "../ui.js";
+import { historicoDaEntrega } from "../historico-iniciativa.js";
 import { quadroFinanceiro, listaPendencias, chipsPendencias } from "../ui-financeiro.js";
 import {
     CATEGORIAS_ENTREGA,
@@ -80,6 +84,50 @@ const id = new URLSearchParams(location.search).get("id");
 
 let avisoAcao = null;
 
+/* ---------- unidades de medida (cadastro reaproveitável) ---------- */
+const unidadesDaEntrega = () => atual()?.unidades ?? [];
+const comMeta = () => unidadesDaEntrega().filter((u) => u.meta);
+
+const catalogoUnidades = catalogo({
+    colecao: "unidadesMedida",
+    singular: "Unidade de medida",
+    plural: "Unidades de medida",
+    artigo: "a",
+    prefixo: "um",
+    obrigatorio: true,
+    campos: [
+        { id: "descricao", rotulo: "Descrição", tipo: "texto" },
+        { id: "periodicidade", rotulo: "Periodicidade", tipo: "texto" },
+        { id: "fonte", rotulo: "Fonte", tipo: "texto" },
+    ],
+    colunasExtra: [
+        {
+            rotulo: "Define meta no PPA",
+            valor: (r) => `<input class="form-check-input" type="checkbox" data-unid-meta="${r.id}" ${unidadesDaEntrega().find((u) => u.id === r.id)?.meta ? "checked" : ""} aria-label="Definir meta para ${esc(r.nome)}" />`,
+        },
+    ],
+    usos: (id, st) => st.entregas.filter((x) => (x.unidades ?? []).some((u) => u.id === id)).length,
+    // Cadastrada aqui, vale para qualquer Entrega de qualquer plano.
+    aoCriar: () => ({ ppaId: "" }),
+    aoMudar: (ids) => {
+        const antes = unidadesDaEntrega();
+        // A primeira unidade escolhida já entra com meta: a Entrega precisa de ao menos uma.
+        const lista = ids.map((i, n) => antes.find((u) => u.id === i) ?? { id: i, meta: antes.length === 0 && n === 0, metas: {} });
+        gravarUnidades(lista);
+        avisarSalvo();
+        render();
+    },
+});
+
+/** Grava as unidades e espelha a primeira com meta na meta principal da Entrega (lista, pendências e somas). */
+function gravarUnidades(lista) {
+    const principal = lista.find((u) => u.meta);
+    const nome = principal ? estado.unidadesMedida.find((x) => x.id === principal.id)?.nome ?? "" : "";
+    const patch = { unidades: lista, unidadeMedida: nome };
+    if (!atual().possuiSubentregas) patch.metas = Object.fromEntries(ANOS.map((a) => [a, principal?.metas?.[a] ?? null]));
+    alterar(patch);
+}
+
 /*
  * O padrão das fichas do sistema (o mesmo da Iniciativa): as alterações ficam num rascunho até a pessoa clicar em
  * Salvar, e Cancelar as descarta. Vincular ou desvincular Ações e Projetos também só vale no Salvar.
@@ -123,7 +171,8 @@ function render() {
 
     const ini = estado.iniciativas.find((i) => i.id === e.iniciativaId);
     const programa = estado.programas.find((p) => p.id === ini?.programaId);
-    const editavel = podeEditar(ini?.status ?? "em_preenchimento") && !somenteLeitura();
+    // O fluxo é da própria Entrega: edita enquanto está em preenchimento ou devolvida.
+    const editavel = podeEditar(e.status ?? "em_preenchimento") && !somenteLeitura();
     const dis = editavel ? "" : " disabled";
     const pendencias = pendenciasEntrega(estado, e);
     const resumo = resumoPendencias(pendencias);
@@ -157,15 +206,28 @@ function render() {
             <div>
                 <h4 class="fw-bold mb-1">${esc(e.nome || "Nova Entrega")}</h4>
                 <div class="d-flex flex-wrap align-items-center gap-2 fs-13 text-muted">
+                    ${statusChip(e.status ?? "em_preenchimento")}
+                    <span>versão ${e.versao ?? 1}</span>
+                    <span>·</span>
                     ${chip(sit.texto, sit.tom)}
-                    ${editavel ? "" : `<span>edição bloqueada — Iniciativa ${esc(ini?.status.replace("_", " "))}</span>`}
+                    ${e.analista ? `<span>·</span><span>analista: ${esc(e.analista)}</span>` : ""}
+                    ${editavel ? "" : `<span>edição bloqueada — Entrega ${esc((STATUS_CURTO[e.status] ?? "").toLowerCase())}</span>`}
                     <span id="aviso-salvo" class="${haAlteracao() ? "" : "d-none"}">${chip("alterações não salvas", "alerta")}</span>
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-16 align-items-center">
                 ${
                     editavel
-                        ? `<button type="button" class="btn btn-outline-primary" id="cancelar-edicao">Cancelar</button>
+                        ? `${menuDeAcoes([
+                              {
+                                  id: "enviar-entrega",
+                                  icone: "ti-send",
+                                  rotulo: e.status === "devolvida" ? "Reenviar para avaliação" : "Enviar para avaliação",
+                                  desabilitado: resumo.impeditivos > 0 || haAlteracao(),
+                                  titulo: haAlteracao() ? "Salve a entrega antes de enviar" : resumo.impeditivos > 0 ? "Resolva as pendências impeditivas para enviar" : "",
+                              },
+                          ])}
+                <button type="button" class="btn btn-outline-primary" id="cancelar-edicao">Cancelar</button>
                 <button type="button" class="btn btn-primary" id="salvar-edicao">Salvar</button>`
                         : `<a href="iniciativa.html?id=${ini?.id}" class="btn btn-primary">Voltar à Iniciativa</a>`
                 }
@@ -240,14 +302,7 @@ function render() {
                     <textarea class="form-control" id="f-descricao" rows="2"${dis}>${esc(e.descricao)}</textarea>
                 </div>
                 <div class="row g-3">
-                    <div class="col-md-4">
-                        <label class="form-label" for="f-unidade">Unidade de medida ${marca("unidade")}</label>
-                        <select class="form-select" id="f-unidade"${dis}>
-                            <option value="">Selecione</option>
-                            ${UNIDADES.map((u) => `<option value="${esc(u)}"${u === e.unidadeMedida ? " selected" : ""}>${esc(u)}</option>`).join("")}
-                        </select>
-                    </div>
-                    <div class="col-md-8">
+                    <div class="col-12">
                         <label class="form-label" for="f-comprovacao">Método de comprovação ${marca("comprovacao")}</label>
                         <input type="text" class="form-control" id="f-comprovacao" value="${esc(e.metodoComprovacao)}"${dis} />
                     </div>
@@ -255,32 +310,31 @@ function render() {
             )}
 
             ${secao(
+                `Unidades de medida ${marca("unidade")}`,
+                `<p class="fs-12 text-muted">Busque uma unidade já cadastrada ou crie a que falta. Marque ao menos uma para definir meta no PPA; as demais servem ao acompanhamento.</p>
+                ${catalogoUnidades.html(unidadesDaEntrega().map((u) => u.id), { leitura: !editavel })}`
+            )}
+
+            ${secao(
                 `Metas ${marca("metas")}`,
                 `
-                ${comSub ? '<div class="alert alert-light py-2 px-3 fs-12">Com Subentregas, a meta é a soma delas, pelo ano previsto de conclusão — não se digita aqui.</div>' : ""}
-                <div class="rotulo-secao mb-2">Medida primária (meta do PPA)${cat ? ` · ${esc(cat.medidas[0])}` : ""}</div>
-                <div class="row g-2 mb-3">
-                    ${ANOS.map(
-                        (a) => `
-                    <div class="col-6 col-md-2">
-                        <label class="form-label" for="meta-${a}">${a}</label>
-                        <input type="number" class="form-control" id="meta-${a}" data-meta="${a}" value="${e.metas[a] ?? ""}" placeholder="—"${comSub ? " disabled" : dis} />
-                    </div>`
-                    ).join("")}
-                </div>
+                ${comSub ? '<div class="alert alert-light py-2 px-3 fs-12">Com Subentregas, a meta da primeira unidade é a soma delas, pelo ano previsto de conclusão.</div>' : ""}
                 ${
-                    cat
-                        ? `<div class="rotulo-secao mb-2">Medida secundária · ${esc(cat.medidas[1])}</div>
-                <div class="row g-2 mb-3">
-                    ${ANOS.map(
-                        (a) => `
-                    <div class="col-6 col-md-2">
-                        <label class="form-label" for="meta2-${a}">${a}</label>
-                        <input type="number" class="form-control" id="meta2-${a}" data-meta2="${a}" value="${e.metas2?.[a] ?? ""}" placeholder="—"${comSub && cat.obra ? " disabled" : dis} />
+                    comMeta().length
+                        ? comMeta()
+                              .map((u, n) => {
+                                  const nome = estado.unidadesMedida.find((x) => x.id === u.id)?.nome ?? "";
+                                  const somada = comSub && n === 0;
+                                  return `<div class="rotulo-secao mb-2">${esc(nome)}${n === 0 ? " · meta principal" : ""}</div>
+                <div class="row g-2 mb-3">${ANOS.map(
+                    (a) => `<div class="col-6 col-md-2">
+                        <label class="form-label" for="mu-${u.id}-${a}">${a}</label>
+                        <input type="number" class="form-control" id="mu-${u.id}-${a}" data-unid="${u.id}" data-ano="${a}" value="${(somada ? e.metas[a] : u.metas?.[a]) ?? ""}" placeholder="—"${somada ? " disabled" : dis} />
                     </div>`
-                    ).join("")}
-                </div>`
-                        : ""
+                ).join("")}</div>`;
+                              })
+                              .join("")
+                        : '<p class="fs-13 text-muted">Marque em “Unidades de medida” ao menos uma que define meta.</p>'
                 }
                 <div class="rotulo-secao mb-2">Comportamento da meta ${marca("comportamento")}</div>
                 ${
@@ -327,14 +381,14 @@ function render() {
                 ${
                     comSub
                         ? `<div class="table-responsive"><table class="table table-sm align-middle mb-2">
-                    <thead><tr><th>Nome da subentrega</th><th style="width:12rem">Município</th><th style="width:6rem">Ano</th><th style="width:7rem">${cat?.obra ? "Capacidade" : "Meta"}</th><th style="width:6rem">% exec.</th>${cat?.obra ? '<th style="width:11rem">Estágio</th><th style="width:8rem">Valor (R$)</th><th style="width:7rem">ID GoMap</th>' : ""}<th style="width:3rem"></th></tr></thead>
+                    <thead><tr><th>Nome da subentrega</th><th style="width:12rem">Município</th><th style="width:7rem">Ano</th><th style="width:7rem">${cat?.obra ? "Capacidade" : "Meta"}</th><th style="width:6rem">% exec.</th>${cat?.obra ? '<th style="width:11rem">Estágio</th><th style="width:8rem">Valor (R$)</th><th style="width:7rem">ID GoMap</th>' : ""}<th style="width:3rem"></th></tr></thead>
                     <tbody>${(e.subentregas ?? [])
                         .map(
                             (x, i) => `<tr>
                         <td><input class="form-control form-control-sm" data-sub="${i}" data-campo="nome" value="${esc(x.nome)}" placeholder="Ex.: CEPI Setor Norte – Águas Lindas"${dis} /></td>
                         <td><select class="form-select form-select-sm" data-sub="${i}" data-campo="municipio"${dis}>${opcoes(MUNICIPIOS.map((m) => m.nome), x.municipio)}</select>
                             <div class="fs-xxs text-muted">${esc(regiaoDoMunicipio(x.municipio) || "região automática")}</div></td>
-                        <td><select class="form-select form-select-sm" data-sub="${i}" data-campo="ano"${dis}>${opcoes(ANOS.map(String), String(x.ano ?? ""))}</select></td>
+                        <td><select class="form-select form-select-sm" style="min-width:6rem" data-sub="${i}" data-campo="ano"${dis}>${opcoes(ANOS.map(String), String(x.ano ?? ""))}</select></td>
                         <td><input type="number" class="form-control form-control-sm" data-sub="${i}" data-campo="meta" value="${esc(x.meta ?? "")}"${dis} /></td>
                         <td><input type="number" min="0" max="100" class="form-control form-control-sm" data-sub="${i}" data-campo="execucao" value="${esc(x.execucao ?? 0)}"${dis} /></td>
                         ${
@@ -554,6 +608,19 @@ function render() {
         </div>
 
         <div class="col-12">
+            ${
+                e.status === "devolvida"
+                    ? secao(
+                          `Devolvida pela Área Central <span class="ms-1">${chip("ajustes pedidos", "impeditivo")}</span>`,
+                          Object.values(e.avaliacao ?? {}).some((a) => a.decisao === "reprovado")
+                              ? `<ul class="list-group list-group-flush">${Object.values(e.avaliacao)
+                                    .filter((a) => a.decisao === "reprovado")
+                                    .map((a) => `<li class="list-group-item d-flex align-items-start gap-2 px-0 py-2"><i class="ti ti-circle-x text-danger mt-1"></i><div><div class="fw-medium">${esc(a.rotulo ?? "")}</div><div class="fs-13">${esc(a.justificativa)}</div></div></li>`)
+                                    .join("")}</ul>`
+                              : `<p class="fs-13 mb-0">${esc(e.justificativaDevolucao || "A Área Central não registrou justificativa.")}</p>`
+                      )
+                    : ""
+            }
             ${secao(
                 `Pendências desta Entrega <span class="ms-1">${chipsPendencias(resumo)}</span>`,
                 listaPendencias(pendencias, { linkEntrega: false })
@@ -577,7 +644,9 @@ function render() {
                           .join("")}</ul>`
             )}
         </div>
+        <div class="col-12">${historicoDaEntrega(estado, e.id)}</div>
     </div>`;
+    if (editavel) catalogoUnidades.ligar(document.getElementById("conteudo"));
 }
 
 /* ---------- eventos ---------- */
@@ -615,6 +684,11 @@ document.addEventListener("input", (e) => {
         return avisarSalvo();
     }
 
+    if (e.target.dataset.unid) {
+        const { unid, ano } = e.target.dataset;
+        gravarUnidades(unidadesDaEntrega().map((u) => (u.id === unid ? { ...u, metas: { ...u.metas, [ano]: e.target.value === "" ? null : Number(e.target.value) } } : u)));
+        return avisarSalvo();
+    }
     if (e.target.dataset.meta) {
         const entrega = atual();
         const metas = { ...entrega.metas, [e.target.dataset.meta]: e.target.value === "" ? null : Number(e.target.value) };
@@ -626,6 +700,13 @@ document.addEventListener("input", (e) => {
 document.addEventListener("change", (e) => {
     const entrega = atual();
 
+    if (e.target.dataset.unidMeta) {
+        gravarUnidades(unidadesDaEntrega().map((u) => (u.id === e.target.dataset.unidMeta ? { ...u, meta: e.target.checked } : u)));
+        avisarSalvo();
+        return render();
+    }
+    // Os campos do catálogo (busca e janela de cadastro) não são campos da ficha.
+    if (e.target.id?.startsWith("um-") || e.target.dataset.unid) return;
     if (e.target.id === "f-categoria") {
         const cat = CATEGORIAS_ENTREGA.find((c) => c.id === e.target.value);
         const escopoAtual = entrega.territorio.tipo === "territorializavel" ? "regional" : entrega.territorio.tipo;
@@ -782,6 +863,15 @@ document.addEventListener("click", (ev) => {
 
 /* Salvar e Cancelar, no topo da ficha (padrão das fichas do sistema). */
 document.addEventListener("click", async (ev) => {
+    if (ev.target.closest("#enviar-entrega")) {
+        const botao = ev.target.closest("#enviar-entrega");
+        if (botao.disabled || haAlteracao()) return;
+        if (!(await confirmarAcao({ titulo: "Enviar entrega?", texto: "Ela vai para a análise da Área Central e fica bloqueada para edição.", confirmar: "Enviar", cancelar: "Cancelar" }))) return;
+        enviarEntrega(id);
+        render();
+        avisar("Entrega enviada para a Área Central.");
+        return;
+    }
     if (ev.target.closest("#cancelar-edicao")) {
         if (haAlteracao() && !(await confirmarAcao({ titulo: "Cancelar edição?", texto: "As alterações feitas não serão salvas." }))) return;
         const voltar = `iniciativa.html?id=${atual()?.iniciativaId ?? ""}`;
