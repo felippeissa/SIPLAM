@@ -12,9 +12,12 @@ const justificativas = (texto) => {
     return partes.length > 1 ? `<ul class="mb-0 ps-3">${partes.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : partes.length ? esc(partes[0]) : "—";
 };
 
-export function historicoDaIniciativa(estado, iniciativaId) {
+export const historicoDaIniciativa = (estado, id) => historico(estado, "iniciativaId", id);
+export const historicoDaEntrega = (estado, id) => historico(estado, "entregaId", id);
+
+function historico(estado, chave, id) {
     // Gravadas em ordem: a última da lista é a mais recente.
-    const linhas = (estado.tramitacao ?? []).filter((t) => t.iniciativaId === iniciativaId).reverse();
+    const linhas = (estado.tramitacao ?? []).filter((t) => t[chave] === id).reverse();
     return secao(
         "Histórico de alterações",
         linhas.length

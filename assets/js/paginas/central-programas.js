@@ -6,9 +6,9 @@
  */
 import { obterEstado, ppaCorrente, updPrograma } from "../dados/store.js";
 import { avisar } from "../toast.js";
-import { APTIDAO_LABEL, DISPONIBILIZACAO_LABEL } from "../dados/regras.js";
+import { APTIDAO_LABEL, DISPONIBILIZACAO_LABEL, moeda, recursosDaIniciativa } from "../dados/regras.js";
 import { montarShell, barraTitulo, somenteLeitura, url } from "../shell.js";
-import { chip, esc, faixaIndicadores, criarPaginacao, listaResumida } from "../ui.js";
+import { chip, esc, faixaIndicadores, criarPaginacao, listaResumida, contagemComNomes } from "../ui.js";
 import { criarFiltros, opcoesDe } from "../filtros.js";
 import { seloDoIcone } from "../icone-programa.js";
 import { selosDeMarcadores, iniciarDicasDeMarcador, marcadoresParaFiltro, opcoesDeMarcadorParaFiltro, abrirJanelaDeMarcadores } from "../cadastros/marcador.js";
@@ -155,7 +155,7 @@ const ACOES_ESQUERDA = (() => {
 function corpo() {
     const ls = linhas();
     if (ls.length === 0) {
-        return '<tr><td colspan="8" class="text-center text-muted py-4 fs-12">Nenhum Programa corresponde ao filtro.</td></tr>';
+        return '<tr><td colspan="6" class="text-center text-muted py-4 fs-12">Nenhum Programa corresponde ao filtro.</td></tr>';
     }
     return paginacao
         .fatia(ls)
@@ -174,21 +174,19 @@ function corpo() {
             `;
             const celulasDeDados = `
             <td>${selosDeMarcadores(p.marcadorIds, estado, p.marcadorObs)}</td>
-            <td class="codigo text-muted">${esc(p.codigo)}</td>
             <td>
                 <div class="d-flex align-items-start gap-2">
                     ${seloDoIcone(p)}
                     <div>
                         <a href="${url(`programa.html?id=${p.id}`)}" class="fw-medium">${esc(p.nome)}</a>
-                        <div class="fs-12 text-muted">${esc(p.eixo)}</div>
+                        <div class="fs-12 text-muted">${esc([p.codigo, p.eixo].filter(Boolean).join(" - "))}</div>
                     </div>
                 </div>
                 ${falta.length ? `<div class="fs-12 text-warning mt-1">Falta: ${esc(falta.join(", "))}</div>` : ""}
             </td>
-            <td class="fs-13">${listaResumida(causasDe(p), chip("Nenhuma", "alerta"))}</td>
-            <td class="fs-13">${listaResumida(iniciativasDe(p.id))}</td>
-            <td>${chip(APTIDAO_LABEL[p.aptidao ?? "incompleto"], p.aptidao === "apto" ? "ok" : "alerta")}</td>
-            <td>${chip(
+            <td class="text-end">${contagemComNomes(iniciativasDe(p.id))}</td>
+            <td class="text-end">${moeda(estado.iniciativas.filter((x) => x.programaId === p.id).reduce((t, x) => t + recursosDaIniciativa(estado, x.id), 0))}</td>
+            <td class="text-end">${chip(
                 DISPONIBILIZACAO_LABEL[p.disponibilizacao ?? "em_estruturacao"],
                 p.disponibilizacao === "disponivel" || p.disponibilizacao === "vigente" ? "ok" : "neutro"
             )}</td>
@@ -213,12 +211,10 @@ function render() {
                     <tr>
                         ${ACOES_ESQUERDA ? '<th class="text-start coluna-acoes" style="width:9rem">Ações</th>' : ""}
                         <th style="width:9rem">Etiqueta</th>
-                        <th style="width:5rem">Código</th>
                         <th>Programa</th>
-                        <th style="width:16rem">Causas</th>
-                        <th style="width:14rem">Iniciativas</th>
-                        <th style="width:11rem">Aptidão</th>
-                        <th style="width:14rem">Disponibilização</th>
+                        <th class="text-end">Iniciativas</th>
+                        <th class="text-end">Previsto</th>
+                        <th class="text-end">Disponibilização</th>
                         ${ACOES_ESQUERDA ? "" : '<th class="text-end coluna-acoes" style="width:9rem">Ações</th>'}
                     </tr>
                 </thead>

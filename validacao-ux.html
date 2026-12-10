@@ -21,6 +21,12 @@
             .modal-footer.gap-16 > * { margin: 0; }
             .ok { color: #198754; font-weight: 600; }
             .fora { color: #dc3545; font-weight: 600; }
+            .noti { border: 1px solid var(--theme-border-color, #dee2e6); border-radius: 6px; max-width: 24rem; }
+            .noti .item { display: flex; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--theme-border-color, #eef2f7); }
+            .noti .item.nova { background: var(--theme-primary-bg-subtle, #e8f7f4); }
+            /* Contador em círculo exato: largura igual à altura, número no centro. */
+            .conta-redonda { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border-radius: 50%; font-size: 11px; line-height: 1; vertical-align: middle; margin-left: 4px; }
+            .conta-redonda.d-none { display: none !important; }
             .indice a { font-size: 12px; margin-right: 10px; white-space: nowrap; }
             /* Botão terciário do guia: só texto e ícone à esquerda, na cor principal. */
             .btn-terciario { background: none; border: 1px solid transparent; color: var(--theme-primary, #1ab394); }
@@ -35,7 +41,7 @@
         -->
         <div class="container" style="max-width: 980px">
             <h1 class="fs-20 mb-1">Validação de UX</h1>
-            <p class="text-muted fs-13 mb-2">Os 12 itens do guia GESIS. Cada bloco mostra o padrão funcionando; onde fez sentido, ao lado do que o sistema faz hoje.</p>
+            <p class="text-muted fs-13 mb-2">Os 12 itens do guia GESIS, e três blocos de proposta (13 a 15) que o guia não cobre. Cada bloco mostra o padrão funcionando; onde fez sentido, ao lado do que o sistema faz hoje.</p>
             <div class="indice mb-4" id="indice"></div>
 
             <!-- 1 -->
@@ -212,6 +218,94 @@
                 <p class="regra">Padrão (2.2): <strong>só a primeira letra maiúscula</strong> (siglas à parte), sem verbo no infinitivo ("Consulta de usuários", não "Consultar usuários"), até 40 caracteres. A conferência abaixo é automática.</p>
                 <table class="table table-sm fs-13 mb-0"><thead><tr><th>Hoje</th><th>Resultado</th><th>Padrão</th><th>Resultado</th></tr></thead><tbody id="t12"></tbody></table>
             </div></section>
+            <!-- 13 -->
+            <section class="card mb-3 bloco" id="i13"><div class="card-body">
+                <h2 class="mb-1">13 · Notificações (sino) <span class="badge badge-soft-warning fs-xxs">proposta</span></h2>
+                <p class="regra">O guia GESIS não trata do assunto. Proposta: o sino avisa <strong>o que exige ação de quem está logado</strong>. Cada aviso diz <strong>o que aconteceu, em qual registro, quem e quando</strong>, em até 2 linhas, e leva direto à tela onde se resolve. O número do sino conta só os <strong>não lidos</strong>.</p>
+                <table class="table table-sm fs-13">
+                    <thead><tr><th style="width:9rem">Tipo</th><th style="width:4rem">Ícone</th><th>Quando aparece</th><th>Modelo de texto</th></tr></thead>
+                    <tbody>
+                        <tr><td><span class="badge badge-soft-warning">Ajustar</span></td><td><i class="ti ti-arrow-back-up text-warning fs-16"></i></td><td>algo voltou para você</td><td>&lt;Registro&gt; foi devolvida por &lt;quem&gt;.</td></tr>
+                        <tr><td><span class="badge badge-soft-info">Decidir</span></td><td><i class="ti ti-inbox text-info fs-16"></i></td><td>algo espera sua análise ou aprovação</td><td>&lt;Registro&gt; aguarda sua aprovação.</td></tr>
+                        <tr><td><span class="badge badge-soft-success">Concluído</span></td><td><i class="ti ti-circle-check text-success fs-16"></i></td><td>algo seu avançou</td><td>&lt;Registro&gt; foi validada pela Área Central.</td></tr>
+                        <tr><td><span class="badge badge-soft-danger">Prazo</span></td><td><i class="ti ti-clock-exclamation text-danger fs-16"></i></td><td>falta pouco para fechar a janela</td><td>Faltam 3 dias para enviar &lt;Registro&gt;.</td></tr>
+                    </tbody>
+                </table>
+                <div class="row g-3">
+                    <div class="col-md-6"><div class="lado hoje"><div class="rotulo">Hoje</div>
+                        <ul class="fs-12 mb-0">
+                            <li>Não há lido e não lido: o aviso fica até o registro mudar.</li>
+                            <li>O sino conta só o que exige ação, e o cabeçalho da lista conta tudo: dois números diferentes.</li>
+                            <li>Não há aviso de prazo.</li>
+                            <li>Sem ordem por data.</li>
+                        </ul></div></div>
+                    <div class="col-md-6"><div class="lado padrao"><div class="rotulo">Padrão proposto</div>
+                        <div class="noti">
+                            <div class="d-flex justify-content-between align-items-center px-3 py-2"><strong class="fs-13">Notificações <span class="badge text-bg-danger conta-redonda" id="noti-conta">2</span></strong><button type="button" class="btn btn-sm btn-terciario" id="noti-ler"><i class="ti ti-checks me-1"></i>Marcar como lidas</button></div>
+                            <div class="item nova"><i class="ti ti-arrow-back-up text-warning mt-1"></i><div><div class="fs-13"><strong>Cadeias curtas de alimentos</strong> foi devolvida por Maria Fonseca.</div><div class="fs-12 text-muted">hoje, 09:40</div></div></div>
+                            <div class="item nova"><i class="ti ti-clock-exclamation text-danger mt-1"></i><div><div class="fs-13">Faltam 3 dias para enviar <strong>Rede de alimentação</strong>.</div><div class="fs-12 text-muted">hoje, 08:00</div></div></div>
+                            <div class="item"><i class="ti ti-circle-check text-success mt-1"></i><div><div class="fs-13"><strong>Centros-dia</strong> foi validada pela Área Central.</div><div class="fs-12 text-muted">04/12, 15:20</div></div></div>
+                        </div></div></div>
+                </div>
+                <div class="rotulo-secao mt-3 mb-1">Para validar</div>
+                <ul class="fs-13 mb-0"><li>Precisa de lido e não lido?</li><li>Avisar também por e-mail? Quais tipos?</li><li>Com quantos dias de antecedência avisar o prazo?</li><li>Por quanto tempo um aviso lido continua na lista?</li></ul>
+            </div></section>
+
+            <!-- 14 -->
+            <section class="card mb-3 bloco" id="i14"><div class="card-body">
+                <h2 class="mb-1">14 · Mensagens (chat da equipe) <span class="badge badge-soft-warning fs-xxs">proposta</span></h2>
+                <p class="regra">O guia GESIS não trata do assunto. Proposta: o chat serve para <strong>tirar dúvida sem sair da tela</strong>. Não substitui a justificativa: o que decide o destino de um registro (devolver, aprovar, divergir) é escrito <strong>na ficha</strong> e fica no histórico.</p>
+                <table class="table table-sm fs-13">
+                    <thead><tr><th style="width:14rem">Elemento</th><th>Padrão</th></tr></thead>
+                    <tbody>
+                        <tr><td>Botão flutuante</td><td>canto inferior direito, com o número de mensagens não lidas</td></tr>
+                        <tr><td>Lista de conversas</td><td>mais recente primeiro; não lida em negrito, com contador</td></tr>
+                        <tr><td>Prévia</td><td>uma linha; "Você: …" quando a última é sua</td></tr>
+                        <tr><td>Data e hora</td><td>hoje mostra a hora (00:00); antes, a data (DD/MM)</td></tr>
+                        <tr><td>Bolhas</td><td>recebidas à esquerda, enviadas à direita</td></tr>
+                        <tr><td>Trecho da tela</td><td>a mensagem pode apontar um campo; quem recebe vai direto a ele</td></tr>
+                        <tr><td>Conversa vazia</td><td>"Nenhuma mensagem ainda. Comece a conversa com &lt;nome&gt;."</td></tr>
+                    </tbody>
+                </table>
+                <div class="row g-3">
+                    <div class="col-md-6"><div class="lado hoje"><div class="rotulo">Hoje</div>
+                        <ul class="fs-12 mb-0"><li>Segue os itens acima, mas é simulação: nada chega a outra pessoa.</li><li>Conversa só entre duas pessoas.</li><li>A conversa não fica ligada à Iniciativa ou à Entrega.</li></ul></div></div>
+                    <div class="col-md-6"><div class="lado padrao"><div class="rotulo">Ver funcionando</div>
+                        <p class="fs-12 mb-2">O chat real está nas telas do sistema, no balão do canto inferior direito.</p>
+                        <a href="ppa-detalhe.html" class="btn btn-outline-primary btn-sm">Abrir a página inicial</a></div></div>
+                </div>
+                <div class="rotulo-secao mt-3 mb-1">Para validar</div>
+                <ul class="fs-13 mb-0"><li>Conversa só com uma pessoa, ou também em grupo (equipe do órgão)?</li><li>A conversa deve ficar presa a uma Iniciativa ou Entrega?</li><li>Entra no histórico oficial ou é informal?</li><li>Mensagem não lida avisa por e-mail?</li></ul>
+            </div></section>
+
+            <!-- 15 -->
+            <section class="card mb-3 bloco" id="i15"><div class="card-body">
+                <h2 class="mb-1">15 · E-mails <span class="badge badge-soft-warning fs-xxs">proposta</span></h2>
+                <p class="regra">O guia GESIS não trata do assunto. Proposta: um só modelo para todos — marca, título, texto curto, quadro com os dados do registro, <strong>um único botão</strong> e rodapé. Assunto começa com <strong>[SIPLAM]</strong> e diz o que aconteceu. Só vai por e-mail o que exige ação ou muda o destino de algo seu.</p>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="list-group fs-13" id="email-lista" role="tablist"></div>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="border rounded">
+                            <div class="p-3 border-bottom">
+                                <h5 class="fs-15 mb-2" id="email-assunto"></h5>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="avatar avatar-sm"><span class="avatar-title rounded-circle text-bg-primary">S</span></span>
+                                    <div class="fs-12"><div id="email-de"></div><div class="text-muted" id="email-para"></div></div>
+                                </div>
+                            </div>
+                            <iframe id="email-corpo" title="Corpo do e-mail" style="width:100%;border:0;height:520px;background:#f1f3f6"></iframe>
+                        </div>
+                        <div class="d-flex align-items-center justify-content-between gap-2 mt-2">
+                            <span class="fs-12 text-muted" id="email-quando"></span>
+                            <button type="button" class="btn btn-terciario btn-sm" id="email-baixar"><i class="ti ti-download me-1"></i>Baixar o HTML deste e-mail</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="rotulo-secao mt-3 mb-1">Para validar</div>
+                <ul class="fs-13 mb-0"><li>Quais destes e-mails serão realmente enviados?</li><li>A pessoa pode desligar algum?</li><li>Qual o endereço do remetente e há assinatura institucional ou brasão obrigatórios?</li><li>Prazo: avisar com quantos dias, e repetir?</li></ul>
+            </div></section>
         </div>
 
         <!-- modal de confirmação (dialog basic, 350 px) -->
@@ -233,6 +327,7 @@
         <script src="inspinia/assets/js/app.js"></script>
         <script type="module">
             import { avisar, LIMITE_TITULO, LIMITE_DESCRICAO } from "./assets/js/toast.js";
+            import { MODELOS, REMETENTE, corpoDoEmail } from "./assets/js/email-modelos.js";
             const $ = (s) => document.querySelector(s);
             const marca = (ok) => (ok ? '<span class="ok">ok</span>' : '<span class="fora">fora</span>');
 
@@ -351,6 +446,36 @@
             const mais = $("#f8-mais"), rot = $("#f8-toggle span");
             mais.addEventListener("shown.bs.collapse", () => (rot.textContent = "Menos filtros"));
             mais.addEventListener("hidden.bs.collapse", () => (rot.textContent = "Mais filtros"));
+
+            /* ---------- 13 · notificações ---------- */
+            $("#noti-ler").addEventListener("click", () => {
+                document.querySelectorAll("#i13 .item.nova").forEach((i) => i.classList.remove("nova"));
+                $("#noti-conta").classList.add("d-none");
+            });
+
+            /* ---------- 15 · e-mails ---------- */
+            const lista = $("#email-lista");
+            let emailAtual = MODELOS[0];
+            lista.innerHTML = ["Fluxo", "Acesso"].map((g) => `<div class="list-group-item bg-light-subtle rotulo-secao">${g}</div>` +
+                MODELOS.filter((m) => m.grupo === g).map((m) => `<button type="button" class="list-group-item list-group-item-action" data-email="${m.id}">${m.nome}</button>`).join("")).join("");
+            const mostrarEmail = (id) => {
+                emailAtual = MODELOS.find((m) => m.id === id);
+                lista.querySelectorAll("[data-email]").forEach((b) => b.classList.toggle("active", b.dataset.email === id));
+                $("#email-assunto").textContent = emailAtual.assunto;
+                $("#email-de").textContent = `De: ${REMETENTE}`;
+                $("#email-para").textContent = `Para: ${emailAtual.para}`;
+                $("#email-quando").textContent = `Enviado quando: ${emailAtual.quando.charAt(0).toLowerCase()}${emailAtual.quando.slice(1)}.`;
+                $("#email-corpo").srcdoc = corpoDoEmail(emailAtual);
+            };
+            lista.addEventListener("click", (ev) => { const b = ev.target.closest("[data-email]"); if (b) mostrarEmail(b.dataset.email); });
+            $("#email-baixar").addEventListener("click", () => {
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(new Blob([corpoDoEmail(emailAtual)], { type: "text/html" }));
+                a.download = `email-${emailAtual.id}.html`;
+                a.click();
+                URL.revokeObjectURL(a.href);
+            });
+            mostrarEmail(emailAtual.id);
 
             /* ---------- 9 · ações da tabela ---------- */
             const icone = (i, t, extra = "") => `<button type="button" class="btn btn-sm btn-icon btn-terciario ${extra}" title="${t}" aria-label="${t}"><i class="ti ${i} fs-16"></i></button>`;

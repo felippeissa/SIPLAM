@@ -29,7 +29,6 @@ const MENU_SETORIAL = [
     { href: "programas.html", rotulo: "Programas", icone: "ti-layout-grid" },
     { href: "iniciativas.html", rotulo: "Iniciativas", icone: "ti-list-check" },
     { href: "entregas.html", rotulo: "Entregas", icone: "ti-box" },
-    { href: "entregas2.html", rotulo: "Entregas 2", icone: "ti-packages" },
     { href: "indicadores.html", rotulo: "Indicadores", icone: "ti-target" },
     { href: "central-marcador.html", rotulo: "Etiquetas", icone: "ti-tag" },
 ];
@@ -64,7 +63,10 @@ const MENU_CENTRAL = [
     {
         secao: "Planejamento",
         icone: "ti-clipboard-list",
-        itens: [{ href: "central-iniciativas.html", rotulo: "Iniciativas", icone: "ti-list-check" }],
+        itens: [
+            { href: "central-iniciativas.html", rotulo: "Iniciativas", icone: "ti-list-check" },
+            { href: "central-entregas.html", rotulo: "Entregas", icone: "ti-package" },
+        ],
     },
     {
         secao: "Gestão",
@@ -796,10 +798,10 @@ const TRILHAS = {
     // Fichas de um registro. O rótulo aqui é só o que aparece quando a ficha
     // não diz de quem é — abertas de verdade, quem nomeia a trilha é o registro.
     "central-iniciativa.html": { rotulo: "Iniciativa" },
+    "central-entrega.html": { rotulo: "Entrega" },
     "programa.html": { rotulo: "Programa" },
     "iniciativa.html": { rotulo: "Iniciativa" },
     "entrega.html": { rotulo: "Entrega" },
-    "entrega2.html": { rotulo: "Entrega 2" },
     "em-construcao.html": { rotulo: "Em construção" },
 };
 

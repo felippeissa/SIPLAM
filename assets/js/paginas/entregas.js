@@ -8,18 +8,20 @@ import {
     situacaoEntrega,
     recursosDaEntrega,
     moedaCurta,
-    TERRITORIO_LABEL,
+    STATUS_CURTO,
 } from "../dados/regras.js";
 import { acoesDaEntrega } from "../dados/financeiro.js";
 import { CATEGORIAS_ENTREGA, categoriaDaEntrega } from "../dados/categorias-entrega.js";
-import { montarShell, barraTitulo, somenteLeitura } from "../shell.js";
+import { montarShell, barraTitulo, somenteLeitura, visaoAtual } from "../shell.js";
 import { podeEditar } from "../dados/regras.js";
 import { campoErro } from "../validacao.js";
 import { criarFiltros, opcoesDe } from "../filtros.js";
-import { chip, esc, faixaIndicadores } from "../ui.js";
+import { statusChip, esc, faixaIndicadores } from "../ui.js";
 
 const { estado } = montarShell();
 const orgao = estado.orgaoAtual;
+const central = visaoAtual() === "central";
+const fichaDe = (e) => `${central ? "central-entrega" : "entrega"}.html?id=${e.id}`;
 
 function linhasBase() {
     const plano = noPlano(estado);
@@ -29,7 +31,7 @@ function linhasBase() {
             const p = ini ? estado.programas.find((x) => x.id === ini.programaId) : null;
             return { entrega: e, ini, programa: p, sit: situacaoEntrega(estado, e) };
         })
-        .filter((l) => l.ini && l.ini.orgao === orgao);
+        .filter((l) => l.ini && (central || l.ini.orgao === orgao));
 }
 
 const linhas = () => linhasBase().filter((l) => filtros.passa(l));
@@ -58,27 +60,23 @@ const filtros = criarFiltros({
             valorDe: (l) => (l.entrega.categoria ? [l.entrega.categoria] : []),
         },
         {
-            id: "situacao",
-            rotulo: "Situação",
-            opcoes: () => [
-                { valor: "impeditivo", rotulo: "Com pendência impeditiva" },
-                { valor: "alerta", rotulo: "Com alerta" },
-                { valor: "ok", rotulo: "Completas" },
-            ],
-            valorDe: (l) => [l.sit.tom],
+            id: "status",
+            rotulo: "Status",
+            opcoes: () => Object.entries(STATUS_CURTO).filter(([id]) => ["em_preenchimento", "enviada", "em_analise", "devolvida", "validada"].includes(id)).map(([valor, rotulo]) => ({ valor, rotulo })),
+            valorDe: (l) => [l.entrega.status ?? "em_preenchimento"],
         },
     ],
     exportar: "entregas",
-    // A ação da tela, como nas demais listas. A Entrega nasce dentro de uma Iniciativa do órgão que ainda pode ser
-    // editada (em preenchimento, devolvida ou com divergência).
+    // A ação da tela, como nas demais listas. A Entrega tem fluxo próprio: nasce em qualquer Iniciativa ativa do
+    // órgão, esteja ela em que status estiver (10/12/2026).
     acao: () =>
-        somenteLeitura()
+        somenteLeitura() || central
             ? ""
-            : `<button type="button" class="btn btn-primary" id="nova-entrega"${iniciativasEditaveis().length ? "" : ' disabled title="Nenhuma Iniciativa do órgão pode receber Entregas agora"'}>Nova entrega</button>`,
+            : `<button type="button" class="btn btn-primary" id="nova-entrega"${iniciativasEditaveis().length ? "" : ' disabled title="O órgão não tem Iniciativa ativa neste plano"'}>Nova entrega</button>`,
 });
 
 const iniciativasEditaveis = () =>
-    estado.iniciativas.filter((i) => i.orgao === orgao && noPlano(estado).iniciativa(i) && podeEditar(i.status));
+    estado.iniciativas.filter((i) => i.orgao === orgao && noPlano(estado).iniciativa(i) && i.status !== "inativa");
 
 /** A janela "Nova entrega": nome e Iniciativa; o resto se preenche na ficha, que abre em seguida. */
 function abrirNovaEntrega() {
@@ -150,13 +148,10 @@ function montar() {
                 <thead>
                     <tr>
                         <th>Entrega</th>
-                        <th style="width:15rem">Iniciativa</th>
-                        <th style="width:12rem">Categoria</th>
-                        <th style="width:9rem">Unidade</th>
-                        ${ANOS.map((a) => `<th class="num" style="width:4.5rem">${a}</th>`).join("")}
-                        <th style="width:12rem">Território</th>
-                        <th style="width:12rem">Situação</th>
-                        <th class="num" style="width:8rem">Previsto</th>
+                        <th>Iniciativa</th>
+                        ${central ? '<th style="width:16rem">Órgão</th>' : ""}
+                        <th style="width:10rem">Status</th>
+                        <th class="num" style="width:9rem">Previsto</th>
                         <th style="width:6rem">Ações</th>
                     </tr>
                 </thead>
@@ -181,23 +176,21 @@ function render() {
     ]);
     document.getElementById("corpo-entregas").innerHTML =
         ls.length === 0
-            ? `<tr><td colspan="${ANOS.length + 8}" class="text-center text-muted py-4 fs-12">Nenhuma Entrega corresponde ao filtro. Crie a primeira dentro de uma Iniciativa.</td></tr>`
+            ? `<tr><td colspan="${central ? 6 : 5}" class="text-center text-muted py-4 fs-12">Nenhuma Entrega corresponde ao filtro. Crie a primeira dentro de uma Iniciativa.</td></tr>`
             : ls
                   .map(
                       (l) => `
                     <tr>
-                        <td><a href="entrega.html?id=${l.entrega.id}" class="fw-medium">${esc(l.entrega.nome || "Sem nome")}</a></td>
-                        <td class="fs-12 text-muted">${esc(l.ini.nome)}</td>
-                        <td class="fs-12">${(() => {
-                            const c = categoriaDaEntrega(l.entrega);
-                            return c ? `${esc(c.id)}. ${esc(c.nome)}${(l.entrega.subentregas ?? []).length ? `<div class="fs-xxs text-muted">${l.entrega.subentregas.length} subentrega(s)</div>` : ""}` : '<span class="text-muted">sem categoria</span>';
-                        })()}</td>
-                        <td class="fs-12">${esc(l.entrega.unidadeMedida || "—")}</td>
-                        ${ANOS.map((a) => `<td class="num">${l.entrega.metas[a] ?? '<span class="text-muted">—</span>'}</td>`).join("")}
-                        <td class="fs-12">${esc(TERRITORIO_LABEL[l.entrega.territorio.tipo] ?? "—")}</td>
-                        <td>${chip(l.sit.texto, l.sit.tom)}</td>
+                        <td><a href="${fichaDe(l.entrega)}" class="fw-medium">${esc(l.entrega.nome || "Sem nome")}</a></td>
+                        <td>${esc(l.ini.nome)}</td>
+                        ${central ? `<td>${esc(l.ini.orgao)}</td>` : ""}
+                        <td>${statusChip(l.entrega.status ?? "em_preenchimento")}</td>
                         <td class="num">${moedaCurta(recursosDaEntrega(estado, l.entrega.id))}</td>
-                        <td><a href="entrega.html?id=${l.entrega.id}" class="btn btn-sm btn-icon btn-terciario" title="Visualizar" aria-label="Visualizar entrega"><i class="ti ti-eye fs-16"></i></a></td>
+                        <td class="text-nowrap">${
+                            !central && podeEditar(l.entrega.status ?? "em_preenchimento") && !somenteLeitura()
+                                ? `<a href="${fichaDe(l.entrega)}" class="btn btn-sm btn-icon btn-terciario" title="Editar" aria-label="Editar entrega"><i class="ti ti-pencil fs-16"></i></a>`
+                                : `<a href="${fichaDe(l.entrega)}" class="btn btn-sm btn-icon btn-terciario" title="Visualizar (Entrega ${esc((STATUS_CURTO[l.entrega.status] ?? "").toLowerCase())})" aria-label="Visualizar entrega"><i class="ti ti-eye fs-16"></i></a>`
+                        }</td>
                     </tr>`
                   )
                   .join("");
