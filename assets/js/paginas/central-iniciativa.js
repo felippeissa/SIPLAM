@@ -216,7 +216,7 @@ function acoesDaFicha(ini) {
         if (ini.status === "inativa") itens.push({ id: "reativar", icone: "ti-player-play", rotulo: "Reativar" });
         else {
             if (itens.length) itens.push({ divisor: true });
-            itens.push({ id: "inativar", icone: "ti-ban", rotulo: "Inativar" });
+            itens.push({ id: "inativar", icone: "ti-ban", rotulo: "Inativar", classe: "text-danger" });
         }
     }
     return itens;

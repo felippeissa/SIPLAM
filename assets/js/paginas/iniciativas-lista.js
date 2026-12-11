@@ -14,7 +14,7 @@ import {
     pendenciasIniciativa,
 } from "../dados/regras.js";
 import { montarShell, barraTitulo, somenteLeitura, url } from "../shell.js";
-import { esc, statusChip, criarPaginacao, listaResumida, textoLongo } from "../ui.js";
+import { esc, statusChip, criarPaginacao, listaResumida, textoLongo, acoesDaLinha } from "../ui.js";
 import { criarFiltros, opcoesDe } from "../filtros.js";
 import { listaPendencias } from "../ui-financeiro.js";
 import { selosDeMarcadores, iniciarDicasDeMarcador, marcadoresParaFiltro, opcoesDeMarcadorParaFiltro, abrirJanelaDeMarcadores } from "../cadastros/marcador.js";
@@ -185,48 +185,45 @@ export function montarListaDeIniciativas({ visao }) {
      */
     function acoesDaIniciativa(i) {
         const ficha = url(`${detalhe}?id=${encodeURIComponent(i.id)}`);
-        // Inativa: só para consulta. A Central a reativa; o setorial só a vê.
-        if (i.status === "inativa") {
-            const so = [{ link: ficha, icone: "ti-eye", rotulo: "Visualizar" }];
-            if (central && !leitura) so.push({ acao: "reativar", icone: "ti-player-play", rotulo: "Reativar" });
-            if (!leitura) so.push({ acao: "marcar", icone: "ti-tag-plus", rotulo: "Adicionar etiquetas" });
-            return so;
+        const inativa = i.status === "inativa";
+        const abertaParaEditar = !inativa && podeEditar(i.status);
+        // Todo botão fica sempre no lugar; o que não vale agora aparece bloqueado (10/12/2026). Quatro posições, o teto da GESIS.
+        const acao = (vale, icone, rotulo, extra, motivo) => (vale ? { icone, rotulo, ...extra } : { icone, rotulo, bloqueada: `${rotulo}: ${motivo}` });
+        const semPerfil = "o seu perfil só consulta";
+        const dados = (nome) => ({ dados: `data-${nome}="${esc(i.id)}"` });
+        const ver = { icone: "ti-eye", rotulo: "Visualizar", link: ficha };
+        const marcar = acao(!leitura, "ti-tag-plus", "Adicionar etiquetas", dados("marcar"), semPerfil);
+
+        if (!central) {
+            const pendencias = inativa ? 0 : pendDe(i).length;
+            return [
+                acao(!leitura && abertaParaEditar, "ti-pencil", "Editar", { link: ficha }, leitura ? semPerfil : "a situação não permite"),
+                ver,
+                marcar,
+                acao(abertaParaEditar && pendencias > 0, "ti-alert-triangle", pendencias ? `Ver pendências (${pendencias})` : "Ver pendências",
+                    { ...dados("pendencias"), classe: "text-danger" }, "não há pendências a resolver"),
+            ];
         }
-        const abertaParaEditar = podeEditar(i.status);
-        const itens = [];
-        if (central) {
-            if (!leitura && i.status === "enviada") itens.push({ acao: "iniciar-revisao", icone: "ti-player-play", rotulo: "Iniciar revisão" });
-            else if (!leitura && i.status === "em_analise") itens.push({ link: ficha, icone: "ti-clipboard-check", rotulo: "Continuar revisão" });
-            else itens.push({ link: ficha, icone: "ti-eye", rotulo: "Visualizar" });
-            if (!leitura && i.status === "validada") itens.push({ acao: "reavaliar", icone: "ti-refresh", rotulo: "Reavaliar" });
-        } else {
-            itens.push(!leitura && abertaParaEditar ? { link: ficha, icone: "ti-pencil", rotulo: "Editar" } : { link: ficha, icone: "ti-eye", rotulo: "Visualizar" });
-        }
-        if (!leitura) itens.push({ acao: "marcar", icone: "ti-tag-plus", rotulo: "Adicionar etiquetas" });
-        const pendencias = pendDe(i).length;
-        if (abertaParaEditar && pendencias) itens.push({ acao: "pendencias", icone: "ti-alert-triangle", rotulo: `Ver pendências (${pendencias})`, classe: "text-danger" });
-        // Só a Central inativa e reativa.
-        if (central && !leitura) itens.push({ divisor: true }, { acao: "inativar", icone: "ti-ban", rotulo: "Inativar" });
-        return itens;
+        // Passou de 4, os três primeiros ficam em ícone e o resto no menu "⋮" (GESIS 7.5).
+        const pendencias = inativa ? 0 : pendDe(i).length;
+        const revisando = i.status === "em_analise";
+        const motivo = (padrao) => (leitura ? semPerfil : padrao);
+        // Ver pendências fica à vista; Inativar/Reativar vai para o menu "⋮" (11/12/2026).
+        return [
+            ver,
+            acao(abertaParaEditar && pendencias > 0, "ti-alert-triangle", pendencias ? `Ver pendências (${pendencias})` : "Ver pendências",
+                { ...dados("pendencias"), classe: "text-danger" }, "não há pendências a resolver"),
+            acao(!leitura && (revisando || i.status === "enviada"), "ti-clipboard-check", revisando ? "Continuar revisão" : "Iniciar revisão",
+                revisando ? { link: ficha } : dados("iniciar-revisao"), motivo("a Iniciativa não está aguardando revisão")),
+            acao(!leitura && i.status === "validada", "ti-refresh", "Reavaliar", dados("reavaliar"), motivo("só se reavalia uma Iniciativa validada")),
+            marcar,
+            inativa
+                ? acao(!leitura, "ti-player-play", "Reativar", dados("reativar"), semPerfil)
+                : acao(!leitura, "ti-ban", "Inativar", { ...dados("inativar"), classe: "text-danger" }, semPerfil),
+        ];
     }
 
-    function menuDeAcoes(i) {
-        const itens = acoesDaIniciativa(i)
-            .map((a) =>
-                a.divisor
-                    ? '<li><hr class="dropdown-divider" /></li>'
-                    : a.link
-                    ? `<li><a class="dropdown-item" href="${a.link}"><i class="ti ${a.icone} me-2"></i>${esc(a.rotulo)}</a></li>`
-                    : `<li><button type="button" class="dropdown-item ${a.classe ?? ""}" data-${a.acao === "marcar" ? "marcar" : a.acao}="${esc(i.id)}"><i class="ti ${a.icone} me-2"></i>${esc(a.rotulo)}</button></li>`
-            )
-            .join("");
-        // A tabela rola dentro do cartão: sem a estratégia "fixed" o menu seria cortado nas últimas linhas.
-        return `<div class="dropdown">
-            <button type="button" class="btn btn-sm btn-terciario btn-icon" title="Mais ações" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}'
-                    aria-expanded="false" aria-label="Ações de ${esc(i.nome)}"><i class="ti ti-dots-vertical"></i></button>
-            <ul class="dropdown-menu dropdown-menu-end fs-13">${itens}</ul>
-        </div>`;
-    }
+    const menuDeAcoes = (i) => acoesDaLinha(acoesDaIniciativa(i), i.nome);
 
     function corpo() {
         const ls = linhas();
@@ -244,7 +241,7 @@ export function montarListaDeIniciativas({ visao }) {
             <tr${i.status === "inativa" ? ' class="linha-inativa"' : ""}>
                 <td>${selosDeMarcadores(i.marcadorIds, estado, i.marcadorObs)}</td>
                 <td>
-                    <span class="fw-medium text-nowrap">${esc(i.nome)}</span>
+                    <a href="${url(`${detalhe}?id=${encodeURIComponent(i.id)}`)}" class="fw-medium text-nowrap">${esc(i.nome)}</a>
                 </td>
                 <td class="fs-13 text-nowrap">${
                     programaDe(i) ? `${esc(programaDe(i).codigo)}-${esc(programaDe(i).nome)}` : '<span class="text-muted">—</span>'

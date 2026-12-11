@@ -307,3 +307,37 @@ export function criarPaginacao(aoMudar, { porPagina = TAMANHOS_PAGINA[0] } = {})
 
     return { fatia, html, atualizar, ligar, inicio, todas };
 }
+
+/**
+ * Coluna de ações de uma linha (GESIS 7.5): só ícones, na ordem Edição → Visualização → Exclusão → outras; no máximo 4,
+ * e acima disso um menu com as demais. Passe as ações já nessa ordem.
+ * Ação: `{ icone, rotulo, link }` ou `{ icone, rotulo, dados: 'data-x="1"' }`, com `classe` opcional.
+ * `bloqueada: "motivo"` mantém o ícone no lugar, em cinza e sem clique.
+ */
+export function acoesDaLinha(acoes, nome = "") {
+    const titulo = (a) => `title="${esc(a.rotulo)}" aria-label="${esc(nome ? `${a.rotulo}: ${nome}` : a.rotulo)}"`;
+    const icone = (a) =>
+        a.bloqueada
+            ? `<span class="d-inline-block" tabindex="0" title="${esc(a.bloqueada)}"><button type="button" class="btn btn-sm btn-icon btn-terciario text-muted opacity-50 border-0 bg-transparent" disabled aria-label="${esc(a.bloqueada)}"><i class="ti ${a.icone} fs-16"></i></button></span>`
+            : a.link
+            ? `<a href="${a.link}" class="btn btn-sm btn-icon btn-terciario ${a.classe ?? ""}" ${titulo(a)}><i class="ti ${a.icone} fs-16"></i></a>`
+            : `<button type="button" class="btn btn-sm btn-icon btn-terciario ${a.classe ?? ""}" ${a.dados} ${titulo(a)}><i class="ti ${a.icone} fs-16"></i></button>`;
+    const visiveis = acoes.length > 4 ? acoes.slice(0, 3) : acoes;
+    const resto = acoes.slice(visiveis.length);
+    // "fixed": dentro da tabela que rola, o menu seria cortado nas últimas linhas.
+    const menu = resto.length
+        ? `<div class="dropdown">
+            <button type="button" class="btn btn-sm btn-terciario btn-icon" title="Mais ações" aria-label="Mais ações" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false"><i class="ti ti-dots-vertical"></i></button>
+            <ul class="dropdown-menu dropdown-menu-end fs-13">${resto
+                .map((a) =>
+                    a.bloqueada
+                        ? `<li><span class="d-block" tabindex="0" title="${esc(a.bloqueada)}"><button type="button" class="dropdown-item disabled" disabled><i class="ti ${a.icone} me-2"></i>${esc(a.rotulo)}</button></span></li>`
+                        : a.link
+                        ? `<li><a class="dropdown-item" href="${a.link}"><i class="ti ${a.icone} me-2"></i>${esc(a.rotulo)}</a></li>`
+                        : `<li><button type="button" class="dropdown-item ${a.classe ?? ""}" ${a.dados}><i class="ti ${a.icone} me-2"></i>${esc(a.rotulo)}</button></li>`
+                )
+                .join("")}</ul>
+        </div>`
+        : "";
+    return `<div class="d-inline-flex justify-content-end gap-1 text-nowrap">${visiveis.map(icone).join("")}${menu}</div>`;
+}

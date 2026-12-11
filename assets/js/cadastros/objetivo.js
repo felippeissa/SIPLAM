@@ -109,7 +109,7 @@ export const objetivo = {
             campo: "objetivoId",
             rotulo: "Programas",
             href: "central-programas.html",
-            tela: "Cadastro de Programa",
+            tela: "Cadastro de Programas",
         },
     ],
 };

@@ -26,7 +26,7 @@ import { instalarNotificacoes } from "./notificacoes.js";
 /** Menu da visão setorial — o órgão preenche e envia. */
 const MENU_SETORIAL = [
     { href: "ppa-detalhe.html", rotulo: "Página inicial", icone: "ti-home" },
-    { href: "programas.html", rotulo: "Programas", icone: "ti-layout-grid" },
+    { href: "programas.html", rotulo: "Programas", icone: "ti-stack-2" },
     { href: "iniciativas.html", rotulo: "Iniciativas", icone: "ti-list-check" },
     { href: "entregas.html", rotulo: "Entregas", icone: "ti-box" },
     { href: "indicadores.html", rotulo: "Indicadores", icone: "ti-target" },
@@ -52,12 +52,12 @@ const MENU_CENTRAL = [
         icone: "ti-database",
         itens: [
             { href: "central-ppa.html", rotulo: "PPA", icone: "ti-calendar-stats" },
-            { href: "central-eixo.html", rotulo: "Eixos", icone: "ti-layout-columns" },
-            { href: "central-objetivo.html", rotulo: "Objetivos estratégicos", icone: "ti-target-arrow" },
-            { href: "central-causa.html", rotulo: "Causas", icone: "ti-binary-tree" },
-            { href: "central-indicador.html", rotulo: "Indicadores", icone: "ti-chart-dots" },
+            { href: "central-eixo.html", rotulo: "Eixos", icone: "ti-layout-grid" },
+            { href: "central-objetivo.html", rotulo: "Objetivos estratégicos", icone: "ti-target" },
             { href: "central-problema.html", rotulo: "Problemas", icone: "ti-alert-triangle" },
-            { href: "central-programas.html", rotulo: "Programa", icone: "ti-layout-grid" },
+            { href: "central-causa.html", rotulo: "Causas", icone: "ti-git-branch" },
+            { href: "central-programas.html", rotulo: "Programas", icone: "ti-stack-2" },
+            { href: "central-indicador.html", rotulo: "Indicadores", icone: "ti-chart-line" },
         ],
     },
     {
@@ -387,8 +387,8 @@ function topbar(estado, visao) {
             <!-- O template só exibe esta marca quando a sidenav está em offcanvas -->
             <div class="logo-topbar">
                 <a href="${raiz}" class="logo-light">
-                    <span class="logo-lg"><img src="${url("assets/img/logo-siplam.svg")}" alt="SIPLAM" /></span>
-                    <span class="logo-sm"><img src="${url("assets/img/logo-siplam-sm.svg")}" alt="SIPLAM" /></span>
+                    <span class="logo-lg"><img src="${url("assets/img/logo-siplam-negativo.svg")}" alt="SIPLAM" /></span>
+                    <span class="logo-sm"><img src="${url("assets/img/logo-siplam-sm-negativo.svg")}" alt="SIPLAM" /></span>
                 </a>
                 <a href="${raiz}" class="logo-dark">
                     <span class="logo-lg"><img src="${url("assets/img/logo-siplam.svg")}" alt="SIPLAM" /></span>
@@ -623,7 +623,15 @@ export function sincronizarSetasDoMenu() {
 
 function sidenav(visao) {
     const menu = menuDoPerfil(visao);
-    const atual = paginaAtual();
+    // Uma ficha não está no menu: marca (e mantém aberto) o item da lista a que ela pertence.
+    const LISTA_DA_FICHA = {
+        "programa.html": visao === "central" ? "central-programas.html" : "programas.html",
+        "iniciativa.html": "iniciativas.html",
+        "entrega.html": "entregas.html",
+        "central-iniciativa.html": "central-iniciativas.html",
+        "central-entrega.html": "central-entregas.html",
+    };
+    const atual = LISTA_DA_FICHA[paginaAtual()] ?? paginaAtual();
     const raiz = inicio(visao);
 
     const itens = menu
@@ -646,8 +654,8 @@ function sidenav(visao) {
 <div class="sidenav-menu">
     <a href="${raiz}" class="logo">
         <span class="logo logo-light">
-            <span class="logo-lg"><img src="${url("assets/img/logo-siplam.svg")}" alt="SIPLAM" /></span>
-            <span class="logo-sm"><img src="${url("assets/img/logo-siplam-sm.svg")}" alt="SIPLAM" /></span>
+            <span class="logo-lg"><img src="${url("assets/img/logo-siplam-negativo.svg")}" alt="SIPLAM" /></span>
+            <span class="logo-sm"><img src="${url("assets/img/logo-siplam-sm-negativo.svg")}" alt="SIPLAM" /></span>
         </span>
         <span class="logo logo-dark">
             <span class="logo-lg"><img src="${url("assets/img/logo-siplam.svg")}" alt="SIPLAM" /></span>

@@ -16,7 +16,7 @@ const params = new URLSearchParams(location.search);
 const ppa = (estado.ppas ?? []).find((p) => p.id === params.get("id"));
 const membroId = params.get("membro");
 const novo = !membroId;
-const leitura = somenteLeitura();
+const leitura = somenteLeitura() || params.has("ver");
 const voltar = url(`ppa-equipe.html?id=${encodeURIComponent(params.get("id") ?? "")}`);
 
 const atual = ppa && !novo ? equipeDoPlano(estado, ppa).find((m) => m.id === membroId) : null;

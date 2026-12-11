@@ -1,7 +1,9 @@
 import { esc } from "../ui.js";
 import { ORGAOS } from "../dados/seed.js";
 import { campoErro } from "../validacao.js";
-import { ppaCorrente } from "../dados/store.js";
+import { ppaCorrente, obterEstado, updItem, anosDoPpa } from "../dados/store.js";
+import { catalogo } from "../catalogo.js";
+import { confirmarAcao } from "../confirmar.js";
 
 /**
  * Cadastro de Indicadores — e das Metas dele.
@@ -82,63 +84,109 @@ function texto(id, rotulo, atual, opcoes = {}) {
 
 /* ---------- vinculação hierárquica ---------- */
 
-/** O que o tipo escolhido deixa vincular. Sem tipo, nada. */
-const alvoDoTipo = (tipo) => (tipo === "Impacto" ? "Programa" : tipo === "Resultado" || tipo === "Esforço" ? "Iniciativa" : "");
 
-function opcoesDeVinculo(tipo, estado) {
-    // Um PPA por vez: só o que pertence ao plano escolhido no cabeçalho. A
-    // Iniciativa não carrega o plano — quem o carrega é o Programa dela.
-    const plano = ppaCorrente(estado);
-    const doPlano = (r) => !r.ppaId || !plano || r.ppaId === plano.id;
-    const programas = (estado.programas ?? []).filter(doPlano);
+/*
+ * O vínculo é de muitos e é um só: o que se escolhe aqui é o mesmo `indicadorIds` que o Programa e a Iniciativa
+ * guardam, então mudar de um lado muda do outro (10/12/2026). Antes o campo guardava um valor próprio, que não
+ * mostrava quem já usava o indicador.
+ */
+const doPlanoAtual = (r) => {
+    const plano = ppaCorrente(obterEstado());
+    return !r.ppaId || !plano || r.ppaId === plano.id;
+};
+const VINCULOS = {
+    programas: catalogo({
+        colecao: "programas", singular: "Programa", plural: "Vinculação hierárquica (Programas)", artigo: "o",
+        campos: [], colunasExtra: [{ rotulo: "Código", valor: (p) => esc(p.codigo ?? "—") }],
+        prefixo: "vprog", semCriar: true, detalhe: (p) => p.codigo ?? "",
+    }),
+    iniciativas: catalogo({
+        colecao: "iniciativas", singular: "Iniciativa", plural: "Vinculação hierárquica (Iniciativas)", artigo: "a",
+        campos: [], colunasExtra: [{ rotulo: "Órgão", valor: (i) => esc(i.orgao ?? "—") }],
+        prefixo: "vini", semCriar: true, detalhe: (i) => i.orgao ?? "",
+        filtro: (i) => (obterEstado().programas ?? []).some((p) => p.id === i.programaId && doPlanoAtual(p)),
+    }),
+};
+/** Quem já aponta para o indicador, e o que está escolhido na tela (sobrevive à troca de tipo). */
+let vinculados = { programas: [], iniciativas: [] };
+let visiveisNaTela = [];
+const quemUsa = (colecao, id) => (obterEstado()[colecao] ?? []).filter((r) => (r.indicadorIds ?? []).includes(id)).map((r) => r.id);
 
-    if (tipo === "Impacto") {
-        return programas.map((p) => ({ valor: p.id, rotulo: `${p.codigo} · ${p.nome}` }));
+function blocoDeVinculo(tipo) {
+    // O tipo diz onde o indicador se vincula; vínculo que já existe aparece de qualquer forma.
+    visiveisNaTela = ["programas", "iniciativas"].filter(
+        (c) => vinculados[c].length || (c === "programas" ? tipo === "Impacto" : tipo === "Resultado" || tipo === "Esforço")
+    );
+    if (!visiveisNaTela.length) {
+        return `<label class="form-label">Vinculação hierárquica</label><p class="fs-13 text-muted mb-3">Escolha o tipo de indicador para vincular.</p>`;
     }
-    if (tipo === "Resultado" || tipo === "Esforço") {
-        const dosProgramas = new Set(programas.map((p) => p.id));
-        return (estado.iniciativas ?? [])
-            .filter((i) => dosProgramas.has(i.programaId))
-            .map((i) => ({ valor: i.id, rotulo: `${i.nome} — ${i.orgao}` }));
-    }
-    return [];
-}
-
-function seletorDeVinculo(tipo, atual, estado) {
-    const alvo = alvoDoTipo(tipo);
-    const opcoes = opcoesDeVinculo(tipo, estado);
-    return `
-    <label class="form-label" for="f-vinculo">Vinculação hierárquica${alvo ? ` (${alvo})` : ""}</label>
-    <select class="form-select" id="f-vinculo">
-        <option value="">Selecione</option>
-        ${opcoes.map((o) => `<option value="${esc(o.valor)}"${o.valor === atual ? " selected" : ""}>${esc(o.rotulo)}</option>`).join("")}
-    </select>`;
+    return visiveisNaTela.map((c) => VINCULOS[c].html(vinculados[c])).join("");
 }
 
 /* ---------- metas ---------- */
 
 /** As metas em edição. Moram aqui porque a tabela se redesenha a cada linha acrescentada. */
 let metas = [];
+/** Os anos do PPA do indicador: a referência temporal da meta só pode ser um deles. */
+let anosDaVigencia = [];
 
 const metaVazia = () => ({ id: `mt-${uid()}`, referencia: "", valor: "", valorReferencia: "", responsavel: "", orgao: "", situacao: "Não iniciada" });
+
+/** Cargos que respondem por meta: ficam mesmo quando a pessoa que os ocupa muda. */
+const CARGOS = ["Secretário(a) de Estado", "Subsecretário(a)", "Superintendente", "Gerente"];
+
+/** "Secretaria de Estado da Educação" e "Secretaria de Educação" são o mesmo órgão: vale o nome da lista do sistema. */
+const orgaoDaLista = (nome) => {
+    const curto = String(nome ?? "").replace(/^Secretaria de Estado (de |da |do )?/, "").trim();
+    return ORGAOS.find((o) => o === nome || o.replace(/^Secretaria de /, "") === curto) ?? nome ?? "";
+};
+
+/** `<option>` de um valor, com o que já está gravado mantido mesmo fora da lista. */
+const opcoesCom = (valores, atual) => valores.map((v) => `<option value="${esc(v)}"${v === atual ? " selected" : ""}>${esc(v)}</option>`).join("");
+const foraDaLista = (valores, atual) => (atual && !valores.includes(atual) ? opcoesCom([atual], atual) : "");
+
+function selectDoOrgao(m) {
+    const atual = orgaoDaLista(m.orgao);
+    return `<select class="form-select form-select-sm" data-meta="${m.id}:orgao" aria-label="Órgão do responsável">
+        <option value="">Selecione</option>${opcoesCom(ORGAOS, atual)}${foraDaLista(ORGAOS, atual)}</select>`;
+}
+
+function selectDoResponsavel(m) {
+    const orgao = orgaoDaLista(m.orgao);
+    const pessoas = (obterEstado().usuarios ?? [])
+        .filter((u) => u.situacao === "aprovado" && u.orgao && (!orgao || u.orgao === orgao))
+        .map((u) => u.nome)
+        .sort((a, b) => a.localeCompare(b, "pt-BR"));
+    return `<select class="form-select form-select-sm" data-meta="${m.id}:responsavel" aria-label="Responsável pela meta">
+        <option value="">Selecione</option>
+        <optgroup label="Cargos">${opcoesCom(CARGOS, m.responsavel)}</optgroup>
+        ${pessoas.length ? `<optgroup label="Pessoas cadastradas">${opcoesCom(pessoas, m.responsavel)}</optgroup>` : ""}
+        ${foraDaLista([...CARGOS, ...pessoas], m.responsavel)}</select>`;
+}
 
 function linhaDeMeta(m) {
     const campo = (nome, valor, extra = "") =>
         `<input type="text" class="form-control form-control-sm" data-meta="${m.id}:${nome}" value="${esc(valor ?? "")}" ${extra} />`;
     return `
     <tr>
-        <td style="width:7rem">${campo("referencia", m.referencia, 'placeholder="2028"')}</td>
+        <td style="width:8rem">
+            <select class="form-select form-select-sm" data-meta="${m.id}:referencia" aria-label="Referência temporal">
+                <option value="">Selecione</option>
+                ${anosDaVigencia.map((a) => `<option value="${a}"${String(m.referencia) === a ? " selected" : ""}>${a}</option>`).join("")}
+                ${m.referencia && !anosDaVigencia.includes(String(m.referencia)) ? `<option value="${esc(m.referencia)}" selected>${esc(m.referencia)} (fora da vigência)</option>` : ""}
+            </select>
+        </td>
         <td style="width:8rem">${campo("valor", m.valor, 'inputmode="decimal" placeholder="9,8"')}</td>
         <td style="width:9rem">${campo("valorReferencia", m.valorReferencia, 'placeholder="Apurado depois"')}</td>
-        <td>${campo("responsavel", m.responsavel, 'placeholder="Secretário(a) de Estado"')}</td>
-        <td style="width:15rem">${campo("orgao", m.orgao, 'list="lista-orgaos" placeholder="Órgão"')}</td>
+        <td>${selectDoResponsavel(m)}</td>
+        <td style="width:17rem">${selectDoOrgao(m)}</td>
         <td style="width:11rem">
             <select class="form-select form-select-sm" data-meta="${m.id}:situacao">
                 ${SITUACOES_META.map((s) => `<option value="${esc(s)}"${s === m.situacao ? " selected" : ""}>${esc(s)}</option>`).join("")}
             </select>
         </td>
         <td class="text-end" style="width:3rem">
-            <button type="button" class="btn btn-sm btn-icon btn-terciario" data-meta-tirar="${m.id}" title="Remover meta" aria-label="Remover meta"><i class="ti ti-trash fs-16"></i></button>
+            <button type="button" class="btn btn-sm btn-icon btn-terciario text-danger" data-meta-tirar="${m.id}" title="Remover meta" aria-label="Remover meta"><i class="ti ti-trash fs-16"></i></button>
         </td>
     </tr>`;
 }
@@ -166,8 +214,7 @@ function tabelaDeMetas() {
                 }
             </tbody>
         </table>
-    </div>
-    <datalist id="lista-orgaos">${ORGAOS.map((o) => `<option value="${esc(o)}"></option>`).join("")}</datalist>`;
+    </div>`;
 }
 
 /** Guarda no módulo o que está digitado, antes de redesenhar a tabela. */
@@ -196,7 +243,8 @@ export const indicador = {
     // O número é da listagem, não do formulário: a matriz não o lista entre os campos.
     codigo: (item, estado) => {
         if (!item.id) return "Novo";
-        const indice = (estado.indicadores ?? []).findIndex((i) => i.id === item.id);
+        // A numeração é de cada plano.
+        const indice = (estado.indicadores ?? []).filter((i) => i.ppaId === item.ppaId).findIndex((i) => i.id === item.id);
         return String(indice + 1).padStart(3, "0");
     },
 
@@ -220,13 +268,16 @@ export const indicador = {
 
         html(item, estado) {
             metas = structuredClone(item.metas ?? []);
+            const plano = (obterEstado().ppas ?? []).find((p) => p.id === item.ppaId) ?? ppaCorrente(obterEstado());
+            anosDaVigencia = plano ? anosDoPpa(plano).map(String) : [];
+            vinculados = { programas: item.id ? quemUsa("programas", item.id) : [], iniciativas: item.id ? quemUsa("iniciativas", item.id) : [] };
 
             return `
             ${areaTexto("f-descricao", "Descrição detalhada", item.descricao, LIMITE.descricao, false)}
 
             <div class="row">
                 <div class="col-md-6">${lista("f-tipo", "Tipo de indicador", item.tipo, TIPOS, false)}</div>
-                <div class="col-md-6"><div class="mb-3" id="bloco-vinculo">${seletorDeVinculo(item.tipo, item.vinculoId, estado)}</div></div>
+                <div class="col-12" id="bloco-vinculo">${blocoDeVinculo(item.tipo)}</div>
             </div>
 
             ${areaTexto("f-formula", "Fórmula de cálculo", item.formula, LIMITE.formula, false)}
@@ -260,8 +311,9 @@ export const indicador = {
                 <button type="button" class="btn btn-terciario" id="meta-nova"><i class="ti ti-plus me-1"></i>Adicionar meta</button>
             </div>
             <div class="mb-2">
-                <label class="form-label" for="f-indicadorVinculado">Indicador vinculado <span class="text-danger">*</span></label>
+                <label class="form-label" for="f-indicadorVinculado">Indicador vinculado</label>
                 <input type="text" class="form-control" id="f-indicadorVinculado" value="${esc(item.nome ?? "")}" disabled />
+                <div class="form-text fs-12">Preenchido automaticamente com o nome do indicador.</div>
             </div>
             <div id="metas-tabela">${tabelaDeMetas()}</div>`;
         },
@@ -282,11 +334,14 @@ export const indicador = {
                 campo.addEventListener("input", () => atualizar(campo));
             });
 
-            // A vinculação acompanha o tipo: Impacto mostra Programas; Resultado e
-            // Esforço, Iniciativas. Trocar o tipo troca a lista e solta o vínculo
-            // anterior, que deixaria de fazer sentido.
+            // A vinculação acompanha o tipo; o que já foi escolhido continua na tela.
+            const bloco = document.getElementById("bloco-vinculo");
+            const ligarVinculos = () => visiveisNaTela.forEach((c) => VINCULOS[c].ligar(bloco));
+            ligarVinculos();
             document.getElementById("f-tipo")?.addEventListener("change", (e) => {
-                document.getElementById("bloco-vinculo").innerHTML = seletorDeVinculo(e.target.value, "", estado);
+                visiveisNaTela.forEach((c) => (vinculados[c] = VINCULOS[c].ler()));
+                bloco.innerHTML = blocoDeVinculo(e.target.value);
+                ligarVinculos();
             });
 
             // O indicador vinculado à meta acompanha o nome enquanto se digita.
@@ -303,10 +358,22 @@ export const indicador = {
                 redesenhar();
             });
 
-            tabela?.addEventListener("click", (e) => {
+            // Trocar o órgão troca as pessoas que podem responder pela meta.
+            tabela?.addEventListener("change", (e) => {
+                if (!e.target.matches('[data-meta$=":orgao"]')) return;
+                lerMetasDaTela();
+                redesenhar();
+            });
+
+            tabela?.addEventListener("click", async (e) => {
                 const tirar = e.target.closest("[data-meta-tirar]");
                 if (!tirar) return;
                 lerMetasDaTela();
+                // Linha em branco sai direto; com algo preenchido, pergunta antes.
+                const meta = metas.find((m) => m.id === tirar.dataset.metaTirar);
+                const preenchida = meta && [meta.referencia, meta.valor, meta.valorReferencia, meta.responsavel, meta.orgao].some(Boolean);
+                const qual = meta?.referencia ? `A meta de ${meta.referencia}` : "Esta meta";
+                if (preenchida && !(await confirmarAcao({ titulo: "Remover meta?", texto: `${qual} será removida. Vale depois de salvar o indicador.`, confirmar: "Remover", cancelar: "Cancelar" }))) return;
                 metas = metas.filter((m) => m.id !== tirar.dataset.metaTirar);
                 redesenhar();
             });
@@ -316,7 +383,6 @@ export const indicador = {
             lerMetasDaTela();
             return {
                 tipo: valor("f-tipo"),
-                vinculoId: valor("f-vinculo"),
                 formula: valor("f-formula"),
                 unidade: valor("f-unidade"),
                 polaridade: valor("f-polaridade"),
@@ -330,6 +396,28 @@ export const indicador = {
                 situacao: valor("f-situacao"),
                 metas: metas.map((m) => ({ ...m })),
             };
+        },
+
+        aoSalvar: (salvo) => {
+            // Grava do outro lado: o Programa e a Iniciativa é que guardam os indicadores.
+            for (const colecao of visiveisNaTela) {
+                const escolhidos = new Set(VINCULOS[colecao].ler());
+                for (const r of (obterEstado()[colecao] ?? []).filter(doPlanoAtual)) {
+                    const tinha = (r.indicadorIds ?? []).includes(salvo.id);
+                    if (tinha === escolhidos.has(r.id)) continue;
+                    const indicadorIds = tinha ? r.indicadorIds.filter((x) => x !== salvo.id) : [...(r.indicadorIds ?? []), salvo.id];
+                    const patch = { indicadorIds };
+                    if (colecao === "programas") {
+                        // O formato antigo, que parte das telas ainda lê.
+                        patch.indicadores = indicadorIds
+                            .map((x) => (obterEstado().indicadores ?? []).find((i) => i.id === x))
+                            .filter(Boolean)
+                            .map((i) => ({ nome: i.nome, unidade: i.unidade ?? "", linhaBase: i.linhaBase ?? "", meta: "" }));
+                        if (!indicadorIds.length) patch.aptidao = "incompleto";
+                    }
+                    updItem(colecao, r.id, patch);
+                }
+            }
         },
 
         regras: (dados) => [

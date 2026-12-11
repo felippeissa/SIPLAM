@@ -221,7 +221,7 @@ function listaDeAnexos() {
             <i class="ti ti-paperclip text-muted"></i>
             <span class="fs-13 text-truncate">${esc(a.nome)}</span>
             <span class="fs-12 text-muted ms-auto">${esc(tamanhoLegivel(a.tamanho))}</span>
-            <button type="button" class="btn btn-sm btn-icon btn-terciario" data-tirar="${n}" aria-label="Remover ${esc(a.nome)}">
+            <button type="button" class="btn btn-sm btn-icon btn-terciario text-danger" data-tirar="${n}" aria-label="Remover ${esc(a.nome)}">
                 <i class="ti ti-x"></i>
             </button>
         </li>`

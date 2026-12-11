@@ -28,10 +28,10 @@ import {
 } from "../dados/store.js";
 import { montarShell, barraTitulo, somenteLeitura, url } from "../shell.js";
 import { criarFiltros, opcoesDe } from "../filtros.js";
-import { chip, esc, faixaIndicadores } from "../ui.js";
+import { chip, esc, faixaIndicadores, acoesDaLinha } from "../ui.js";
 import { avisar } from "../toast.js";
 import { campoErro, validar, limparAoDigitar } from "../validacao.js";
-import { PERFIS, nomeDoPerfil } from "../usuarios-decisao.js";
+import { PERFIS, nomeDoPerfil, abrirAprovacao, abrirReprovacao } from "../usuarios-decisao.js";
 
 const { estado } = montarShell();
 const leitura = somenteLeitura();
@@ -109,6 +109,10 @@ function indicadores() {
     );
 }
 
+// Perfil só de consulta vê os mesmos botões, bloqueados (menos o Visualizar).
+const bloquearSeConsulta = (acoes) =>
+    acoes.map((a) => (leitura && a.rotulo !== "Visualizar" ? { icone: a.icone, rotulo: a.rotulo, bloqueada: `${a.rotulo}: o seu perfil só consulta` } : a));
+
 function linha(u) {
     const s = situacaoUsuario(u.situacao);
     const semAcesso = u.situacao === "reprovado" || u.situacao === "inativo";
@@ -131,13 +135,21 @@ function linha(u) {
             }
         </td>
         <td>${chip(s.rotulo, s.tom)}</td>
-        ${
-            leitura
-                ? ""
-                : `<td class="text-end coluna-acoes">
-            <a href="${url(`central-usuarios/editar.html?id=${encodeURIComponent(u.id)}`)}" class="btn btn-sm btn-icon btn-terciario" title="Editar" aria-label="Editar ${esc(u.nome)}"><i class="ti ti-pencil fs-16"></i></a>
-        </td>`
-        }
+        <td class="text-end coluna-acoes">
+            ${acoesDaLinha(
+                bloquearSeConsulta([
+                    { icone: "ti-pencil", rotulo: "Editar", link: url(`central-usuarios/editar.html?id=${encodeURIComponent(u.id)}`) },
+                    { icone: "ti-eye", rotulo: "Visualizar", link: destino },
+                    // Aprovar e Reprovar ficam sempre no lugar; só valem para quem aguarda decisão.
+                    ...[["ti-check", "Aprovar", "aprovar"], ["ti-x", "Reprovar", "reprovar"]].map(([icone, rotulo, acao]) =>
+                        u.situacao === "aguardando"
+                            ? { icone, rotulo, dados: `data-${acao}="${esc(u.id)}"`, classe: acao === "reprovar" ? "text-danger" : "" }
+                            : { icone, rotulo, bloqueada: `${rotulo}: disponível só para quem aguarda aprovação` }
+                    ),
+                ]),
+                u.nome
+            )}
+        </td>
     </tr>`;
 }
 
@@ -361,12 +373,19 @@ function ligar() {
     // nele serve a todas as linhas, as de agora e as que vierem.
     document.getElementById("corpo-lista").addEventListener("click", (e) => {
         const linhaClicada = e.target.closest("tr[data-href]");
-        if (linhaClicada && !e.target.closest("a")) window.location.href = linhaClicada.dataset.href;
+        // Aprovar e Reprovar decidem sem sair da lista.
+        const decisao = e.target.closest("[data-aprovar], [data-reprovar]");
+        if (decisao) {
+            const u = usuarios().find((x) => x.id === (decisao.dataset.aprovar ?? decisao.dataset.reprovar));
+            if (u) (decisao.dataset.aprovar ? abrirAprovacao : abrirReprovacao)(u, render);
+            return;
+        }
+        if (linhaClicada && !e.target.closest("a, button, .coluna-acoes")) window.location.href = linhaClicada.dataset.href;
     });
 }
 
 function vazio() {
-    return `<tr><td colspan="${leitura ? 5 : 6}" class="text-center text-muted py-4 fs-12">
+    return `<tr><td colspan="6" class="text-center text-muted py-4 fs-12">
         ${usuarios().length ? "Nenhum usuário com esse recorte." : "Nenhuma solicitação de acesso."}
     </td></tr>`;
 }

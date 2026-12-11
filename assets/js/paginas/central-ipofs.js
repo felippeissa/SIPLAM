@@ -95,19 +95,18 @@ function detalhe(l) {
             const prog = ini ? estado.programas.find((p) => p.id === ini.programaId) : null;
             const acao = acaoPorId(e.acaoId);
             return `<tr>
-            <td><a href="entrega.html?id=${e.entregaId}">${esc(entrega?.nome ?? "—")}</a></td>
+            <td><a href="entrega.html?id=${e.entregaId}">${esc(entrega?.nome ?? "—")}</a>
+                <div class="fs-12 text-muted">${esc([ini?.nome, prog?.nome].filter(Boolean).join(" · "))}</div></td>
             <td class="fs-12"><span class="codigo">${esc(acao?.codigo ?? "")}</span> ${esc(acao?.nome ?? "")}</td>
-            <td class="fs-12 text-muted">${esc(ini?.nome ?? "—")}</td>
-            <td class="fs-12 text-muted">${esc(prog?.nome ?? "—")}</td>
             <td class="fs-12 text-muted">${esc(ini?.orgao ?? "—")}</td>
-            ${ANOS.map((a) => `<td class="num">${e.anos[a] ? moedaCurta(e.anos[a]) : "—"}</td>`).join("")}
+            <td><div class="d-flex flex-wrap gap-2">${ANOS.map((a) => `<span class="text-nowrap"><span class="fs-12 text-muted d-block">${a}</span>${e.anos[a] ? moedaCurta(e.anos[a]) : "—"}</span>`).join("")}</div></td>
             <td class="num fw-semibold">${moedaCurta(e.total)}</td>
         </tr>`;
         })
         .join("");
 
     return `
-    <tr class="linha-filha"><td></td><td colspan="8" class="py-3">
+    <tr class="linha-filha"><td colspan="6" class="py-3">
         <div class="row g-3">
             <div class="col-lg-4">
                 <div class="rotulo-secao mb-2">Parcelas por ano</div>
@@ -127,8 +126,8 @@ function detalhe(l) {
                         ? '<p class="fs-12 text-muted mb-0">Nenhuma Ação deste IPOF está vinculada a uma Entrega do PPA. Todo o valor fica fora do plano.</p>'
                         : `<div class="table-responsive"><table class="table table-sm tabela-aninhada mb-0">
                     <thead><tr>
-                        <th>Entrega</th><th>Ação</th><th>Iniciativa</th><th>Programa</th><th>Órgão</th>
-                        ${ANOS.map((a) => `<th class="num">${a}</th>`).join("")}<th class="num">Total</th>
+                        <th>Entrega</th><th>Ação</th><th>Órgão</th>
+                        <th>Por ano</th><th class="num">Total</th>
                     </tr></thead>
                     <tbody>${financiadas}</tbody>
                 </table></div>`
@@ -149,10 +148,8 @@ function montar() {
             <table class="table table-hover mb-0">
                 <thead>
                     <tr>
-                        <th></th>
                         <th>IPOF</th>
                         <th style="width:13rem">Órgão</th>
-                        <th style="width:13rem">Fontes</th>
                         <th class="num" style="width:8rem">Valor SIAFIC</th>
                         <th class="num" style="width:8rem">No PPA</th>
                         <th class="num" style="width:8rem">Fora do PPA</th>
@@ -190,23 +187,20 @@ function render() {
     );
     document.getElementById("corpo-ipofs").innerHTML =
         ls.length === 0
-            ? '<tr><td colspan="8" class="text-center text-muted py-4 fs-12">Nenhum IPOF corresponde ao filtro.</td></tr>'
+            ? '<tr><td colspan="6" class="text-center text-muted py-4 fs-12">Nenhum IPOF corresponde ao filtro.</td></tr>'
             : ls
                   .map((l) => {
                       const aberto = abertos.has(l.ipof.id);
                       return `
                     <tr>
-                        <td style="width:2.5rem">
+                        <td><div class="d-flex align-items-center gap-2">
                             <button class="btn-expandir" data-ipof="${l.ipof.id}" aria-expanded="${aberto}" aria-label="${aberto ? "Recolher" : "Expandir"}">
                                 <i class="ti ti-chevron-right"></i>
                             </button>
-                        </td>
-                        <td>
-                            <div class="fw-medium"><span class="codigo text-muted me-2">${esc(l.ipof.codigo)}</span>${esc(l.ipof.nome)}</div>
-                            <div class="fs-12 text-muted">${esc(l.ipof.situacao)}</div>
-                        </td>
+                            <div><div class="fw-medium"><span class="codigo text-muted me-2">${esc(l.ipof.codigo)}</span>${esc(l.ipof.nome)}</div>
+                            <div class="fs-12 text-muted">${esc(l.ipof.situacao)} · Fontes: ${esc(l.fontes.join(", "))}</div></div>
+                        </div></td>
                         <td class="fs-12">${esc(l.ipof.orgao)}</td>
-                        <td class="fs-12 text-muted">${esc(l.fontes.join(", "))}</td>
                         <td class="num">${moedaCurta(l.total)}</td>
                         <td class="num">${l.dentro ? moedaCurta(l.dentro) : "—"}</td>
                         <td class="num">${l.fora ? `${moedaCurta(l.fora)} ${chip("fora", "alerta")}` : "—"}</td>

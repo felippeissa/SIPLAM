@@ -16,7 +16,7 @@ import { montarShell, barraTitulo, somenteLeitura, visaoAtual } from "../shell.j
 import { podeEditar } from "../dados/regras.js";
 import { campoErro } from "../validacao.js";
 import { criarFiltros, opcoesDe } from "../filtros.js";
-import { statusChip, esc, faixaIndicadores } from "../ui.js";
+import { statusChip, esc, faixaIndicadores, acoesDaLinha } from "../ui.js";
 
 const { estado } = montarShell();
 const orgao = estado.orgaoAtual;
@@ -186,11 +186,15 @@ function render() {
                         ${central ? `<td>${esc(l.ini.orgao)}</td>` : ""}
                         <td>${statusChip(l.entrega.status ?? "em_preenchimento")}</td>
                         <td class="num">${moedaCurta(recursosDaEntrega(estado, l.entrega.id))}</td>
-                        <td class="text-nowrap">${
-                            !central && podeEditar(l.entrega.status ?? "em_preenchimento") && !somenteLeitura()
-                                ? `<a href="${fichaDe(l.entrega)}" class="btn btn-sm btn-icon btn-terciario" title="Editar" aria-label="Editar entrega"><i class="ti ti-pencil fs-16"></i></a>`
-                                : `<a href="${fichaDe(l.entrega)}" class="btn btn-sm btn-icon btn-terciario" title="Visualizar (Entrega ${esc((STATUS_CURTO[l.entrega.status] ?? "").toLowerCase())})" aria-label="Visualizar entrega"><i class="ti ti-eye fs-16"></i></a>`
-                        }</td>
+                        <td class="text-nowrap">${acoesDaLinha(
+                            [
+                                !central && podeEditar(l.entrega.status ?? "em_preenchimento") && !somenteLeitura()
+                                    ? { icone: "ti-pencil", rotulo: "Editar", link: fichaDe(l.entrega) }
+                                    : { icone: "ti-pencil", rotulo: "Editar", bloqueada: "Editar: indisponível para o seu perfil ou nesta situação" },
+                                { icone: "ti-eye", rotulo: "Visualizar", link: fichaDe(l.entrega) },
+                            ],
+                            l.entrega.nome
+                        )}</td>
                     </tr>`
                   )
                   .join("");

@@ -1,5 +1,5 @@
 /**
- * Cadastro de Programa — Área Central.
+ * Cadastro de Programas — Área Central.
  *
  * Lista os Programas e leva às telas de criar e editar, que vivem em
  * `central-programas/criar.html` e `central-programas/editar.html`.
@@ -8,7 +8,7 @@ import { obterEstado, ppaCorrente, updPrograma } from "../dados/store.js";
 import { avisar } from "../toast.js";
 import { APTIDAO_LABEL, DISPONIBILIZACAO_LABEL, moeda, recursosDaIniciativa } from "../dados/regras.js";
 import { montarShell, barraTitulo, somenteLeitura, url } from "../shell.js";
-import { chip, esc, faixaIndicadores, criarPaginacao, listaResumida, contagemComNomes } from "../ui.js";
+import { chip, esc, faixaIndicadores, criarPaginacao, listaResumida, contagemComNomes, acoesDaLinha } from "../ui.js";
 import { criarFiltros, opcoesDe } from "../filtros.js";
 import { seloDoIcone } from "../icone-programa.js";
 import { selosDeMarcadores, iniciarDicasDeMarcador, marcadoresParaFiltro, opcoesDeMarcadorParaFiltro, abrirJanelaDeMarcadores } from "../cadastros/marcador.js";
@@ -162,15 +162,14 @@ function corpo() {
         .map((p) => {
             const falta = faltaParaDisponibilizar(p);
             const celulaAcoes = `
-            <td class="${ACOES_ESQUERDA ? "text-start" : "text-end"} coluna-acoes">${
-                leitura
-                    ? `<a href="${url(`programa.html?id=${p.id}`)}" class="btn btn-sm btn-icon btn-terciario" title="Visualizar" aria-label="Visualizar ${esc(p.nome)}"><i class="ti ti-eye fs-16"></i></a>`
-                    : `<div class="d-inline-flex gap-1">
-                        <a href="${url(`central-programas/editar.html?id=${p.id}`)}" class="btn btn-sm btn-icon btn-terciario" title="Editar" aria-label="Editar ${esc(p.nome)}"><i class="ti ti-pencil fs-16"></i></a>
-                        <button type="button" class="btn btn-sm btn-icon btn-terciario" data-marcar="${esc(p.id)}"
-                                title="Adicionar etiquetas" aria-label="Adicionar etiquetas a ${esc(p.nome)}"><i class="ti ti-tag-plus fs-16"></i></button>
-                    </div>`
-            }</td>
+            <td class="${ACOES_ESQUERDA ? "text-start" : "text-end"} coluna-acoes">${acoesDaLinha(
+                [
+                    leitura ? { icone: "ti-pencil", rotulo: "Editar", bloqueada: "Editar: o seu perfil só consulta" } : { icone: "ti-pencil", rotulo: "Editar", link: url(`central-programas/editar.html?id=${p.id}`) },
+                    { icone: "ti-eye", rotulo: "Visualizar", link: url(`programa.html?id=${p.id}`) },
+                    leitura ? { icone: "ti-tag-plus", rotulo: "Adicionar etiquetas", bloqueada: "Adicionar etiquetas: o seu perfil só consulta" } : { icone: "ti-tag-plus", rotulo: "Adicionar etiquetas", dados: `data-marcar="${esc(p.id)}"` },
+                ],
+                p.nome
+            )}</td>
             `;
             const celulasDeDados = `
             <td>${selosDeMarcadores(p.marcadorIds, estado, p.marcadorObs)}</td>
@@ -201,7 +200,7 @@ function corpo() {
 
 function render() {
     document.getElementById("conteudo").innerHTML = `
-    ${barraTitulo("Cadastro de Programa")}
+    ${barraTitulo("Cadastro de Programas")}
     <div id="faixa">${faixa()}</div>
     <div class="card">
         ${filtros.html()}

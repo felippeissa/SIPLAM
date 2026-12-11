@@ -79,8 +79,10 @@ export function montarFormularioPpa({ novo }) {
 
     // Nome, vigência e descrição travam com o plano fechado; a situação não, porque é
     // ela que o destrava ou o leva adiante. Só o perfil sem escrita trava tudo.
-    const leitura = doPerfil || fechado;
-    const situacaoTravada = doPerfil;
+    const soVer = !novo && new URLSearchParams(location.search).has("ver");
+    const leitura = doPerfil || fechado || soVer;
+    // Num plano que já existe, a situação se altera pela janela "Alterar situação" (lista e Página inicial).
+    const situacaoTravada = doPerfil || !novo;
 
     /**
      * As situações oferecidas: as cinco da matriz. Plano que já está em outra —
@@ -99,15 +101,17 @@ export function montarFormularioPpa({ novo }) {
     /** Quem aponta para este plano: enquanto houver, ele não se exclui. */
     const vinculos = novo ? [] : vinculosDe("ppas", p.id);
 
+    const acaoDaTela = doPerfil || fechado || soVer ? "Visualizar" : "Editar";
+
     function render() {
         document.getElementById("conteudo").innerHTML = `
-        ${barraTitulo(novo ? "Novo PPA" : `${leitura ? "Visualizar" : "Editar"} ${esc(p.nome)}`, [novo ? "Novo" : leitura ? "Visualizar" : "Editar"])}
+        ${barraTitulo(novo ? "Novo PPA" : `${acaoDaTela} ${esc(p.nome)}`, [novo ? "Novo" : acaoDaTela])}
         ${
             fechado
                 ? `<div class="alert alert-light border py-2 px-3 fs-13">
             <i class="ti ti-lock me-1"></i>
             Só um plano <strong>em elaboração</strong> se edita. Este está
-            ${esc(situacao.rotulo.toLowerCase())}: os campos ficam travados, e a situação é o que se altera.
+            ${esc(situacao.rotulo.toLowerCase())}: os campos ficam travados. A situação se altera pela lista de PPA ou pela Página inicial.
         </div>`
                 : ""
         }
@@ -121,7 +125,7 @@ export function montarFormularioPpa({ novo }) {
                         <p class="text-muted mb-0 fs-13">A identidade do plano e o período que ele rege.</p></div>
                         <div class="d-flex gap-2 align-items-center">
             ${
-                doPerfil
+                doPerfil || fechado || soVer
                     ? `<a href="${voltar}" class="btn btn-primary">Voltar</a>`
                     : `
             ${
@@ -137,11 +141,6 @@ export function montarFormularioPpa({ novo }) {
             }</div>
                     </div>
                     <div class="card-body" id="formulario">
-                    ${
-                        vinculos.length
-                            ? `<div class="alert alert-light border fs-13"><i class="ti ti-lock me-1"></i>Não pode ser excluído: está vinculado a <strong>${esc(descreverVinculos(vinculos))}</strong>. Desfaça esses vínculos antes.</div>`
-                            : ""
-                    }
                         <div class="row">
                             <div class="col-12">
                                 <div class="mb-3">

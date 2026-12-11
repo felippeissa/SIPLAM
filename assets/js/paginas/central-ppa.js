@@ -5,8 +5,9 @@
  * `central-ppa/criar.html` e `central-ppa/editar.html`.
  */
 import { obterEstado, situacaoPpa } from "../dados/store.js";
+import { ligarAlteracaoDeSituacao } from "../alterar-situacao.js";
 import { montarShell, barraTitulo, somenteLeitura, perfilAtual, url } from "../shell.js";
-import { esc, chip, criarPaginacao } from "../ui.js";
+import { esc, chip, criarPaginacao, acoesDaLinha } from "../ui.js";
 import { criarFiltros } from "../filtros.js";
 
 const { estado } = montarShell();
@@ -114,16 +115,18 @@ function linhas() {
                  Assim a altura da linha não depende do tamanho do texto. -->
             <td class="fs-13 text-muted celula-truncada">${esc(p.descricao || "—")}</td>
             <td class="text-end coluna-acoes">
-                ${(() => {
-                    // Só um plano em elaboração se edita; nos demais o botão diz
-                    // "Ver", para não prometer o que a tela não faz.
-                    const podeEditar = !leitura && situacaoPpa(p.situacao).editavel;
-                    return `
-                <a href="${url(`central-ppa/editar.html?id=${encodeURIComponent(p.id)}`)}"
-                   class="btn btn-sm btn-icon btn-terciario" title="${podeEditar ? "Editar" : "Visualizar"}" aria-label="${podeEditar ? "Editar" : "Visualizar"} ${esc(p.nome)}">
-                    <i class="ti ${podeEditar ? "ti-pencil" : "ti-eye"} fs-16"></i>
-                </a>`;
-                })()}
+                ${acoesDaLinha(
+                    [
+                        !leitura && situacaoPpa(p.situacao).editavel
+                            ? { icone: "ti-pencil", rotulo: "Editar", link: url(`central-ppa/editar.html?id=${encodeURIComponent(p.id)}`) }
+                            : { icone: "ti-pencil", rotulo: "Editar", bloqueada: leitura ? "Editar: o seu perfil só consulta" : "Editar: só o plano em elaboração se edita" },
+                        { icone: "ti-eye", rotulo: "Visualizar", link: url(`central-ppa/editar.html?id=${encodeURIComponent(p.id)}&ver=1`) },
+                        leitura
+                            ? { icone: "ti-arrows-exchange", rotulo: "Alterar situação", bloqueada: "Alterar situação: o seu perfil só consulta" }
+                            : { icone: "ti-arrows-exchange", rotulo: "Alterar situação", dados: `data-situacao-ppa="${esc(p.id)}"` },
+                    ],
+                    p.nome
+                )}
             </td>
         </tr>`
         )
@@ -141,12 +144,12 @@ function render() {
             <table class="table table-hover tabela-fixa mb-0">
                 <thead>
                     <tr>
-                        <th style="width:20rem">Plano</th>
+                        <th style="width:17rem">Plano</th>
                         <th style="width:9rem">Vigência</th>
                         <th style="width:12rem">Processo SEI</th>
                         <th style="width:11rem">Situação</th>
                         <th class="celula-truncada">Descrição</th>
-                        <th class="text-end coluna-acoes" style="width:7rem">Ações</th>
+                        <th class="text-end coluna-acoes" style="width:9rem">Ações</th>
                     </tr>
                 </thead>
                 <tbody id="corpo-lista">${linhas()}</tbody>
@@ -163,3 +166,5 @@ function render() {
 }
 
 render();
+
+ligarAlteracaoDeSituacao(() => refazer());

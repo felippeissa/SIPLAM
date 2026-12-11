@@ -657,6 +657,7 @@ tr.linha-clicavel {
 
 /* Números do plano: o cartão tracejado do Inspinia, com cor por item. O escolhido é o que está sendo mostrado abaixo. */
 .numero-plano { --np: var(--theme-primary); --np-rgb: var(--theme-primary-rgb); color: inherit; text-decoration: none; transition: background-color .12s, border-color .12s; }
+.numero-plano { cursor: pointer; }
 .numero-plano:hover { color: inherit; border-color: var(--np) !important; }
 .numero-plano-valor { color: var(--theme-heading-color, #2b3138); font-weight: 700; }
 [data-bs-theme="dark"] .numero-plano-valor { color: #f1f4f7; }
@@ -744,6 +745,11 @@ html[data-skin][data-bs-theme="light"][data-menu-color="light"] { --theme-sidena
     background: color-mix(in srgb, var(--theme-primary, #1ab394) 12%, transparent);
     color: var(--theme-primary, #1ab394);
     border-color: transparent;
+}
+
+/* Ação negativa (docs/decisoes-ux.md): o terciário em vermelho mantém o vermelho também ao passar o mouse. */
+.btn-terciario.text-danger:hover, .btn-terciario.text-danger:focus, .btn-terciario.text-danger:active {
+    background: color-mix(in srgb, var(--theme-danger, #ed5565) 12%, transparent);
 }
 
 /* Campo de filtro com rótulo acima (GESIS 4.1) nas barras avulsas das telas. */
@@ -841,3 +847,13 @@ body.carregando #conteudo { visibility: hidden; height: 0; overflow: hidden; }
 
 /* Dica do selo de etiqueta: o dobro da largura padrão do tooltip (200px), para nome, grupo, dimensão e descrição. */
 .dica-etiqueta .tooltip-inner { max-width: 400px; text-align: left; }
+
+/* ---------- Formulário: cabeçalho fixo na rolagem ----------
+ * Salvar e Cancelar continuam em cima e à vista, mesmo no fim de um formulário longo (10/12/2026). */
+.content-page .card > .card-header:has(#salvar, #salvar-edicao, #salvar-rascunho, [data-cancelar]) {
+    position: sticky;
+    top: var(--theme-topbar-height, 65px);
+    z-index: 100;
+    background-color: var(--bs-card-bg, var(--theme-card-bg));
+    border-radius: var(--bs-card-inner-border-radius) var(--bs-card-inner-border-radius) 0 0;
+}

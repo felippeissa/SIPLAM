@@ -125,7 +125,7 @@ export function catalogo(cfg) {
                         <i class="ti ti-pencil fs-16"></i>
                     </button>`
                     }
-                    <button type="button" class="btn btn-sm btn-icon btn-terciario" data-${px}-tirar="${id}" title="Desvincular" aria-label="Desvincular">
+                    <button type="button" class="btn btn-sm btn-icon btn-terciario text-danger" data-${px}-tirar="${id}" title="Desvincular" aria-label="Desvincular">
                         <i class="ti ti-x fs-16"></i>
                     </button>
                 </td>`}
