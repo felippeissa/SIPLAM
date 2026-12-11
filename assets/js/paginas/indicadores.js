@@ -5,7 +5,7 @@
  * Corrige T6.7.4, o maior buraco do protótipo: a tela era uma vitrine dos dados
  * do seed, sem nenhuma forma de cadastrar ou editar indicador em qualquer
  * visão. Aqui o indicador de Iniciativa é editável pelo órgão; o de Programa
- * continua no Cadastro de Programa, que é de quem o define.
+ * continua no Cadastro de Programas, que é de quem o define.
  */
 import { avisar } from "../toast.js";
 import { confirmarExclusao } from "../confirmar.js";
@@ -207,7 +207,7 @@ function montar() {
                         <th>Indicador</th>
                         <th style="width:8rem">Nível</th>
                         <th class="num" style="width:7rem">Referência</th>
-                        ${ANOS.map((a) => `<th class="num" style="width:5rem">${a}</th>`).join("")}
+                        <th style="width:22rem">Metas por ano</th>
                         <th style="width:6rem">Ações</th>
                     </tr>
                 </thead>
@@ -234,7 +234,7 @@ function render() {
     );
     document.getElementById("corpo-indicadores").innerHTML =
         ls.length === 0
-            ? `<tr><td colspan="${ANOS.length + 4}" class="text-center text-muted py-4 fs-12">Nenhum indicador corresponde ao filtro.</td></tr>`
+            ? `<tr><td colspan="5" class="text-center text-muted py-4 fs-12">Nenhum indicador corresponde ao filtro.</td></tr>`
             : ls
                   .map((l) => {
                       const ind = l.indicador;
@@ -247,7 +247,7 @@ function render() {
                         </td>
                         <td>${chip(l.nivel, l.nivel === "Programa" ? "info" : "neutro")}</td>
                         <td class="num">${esc(ind.valorReferencia ?? ind.linhaBase ?? "—")}</td>
-                        ${ANOS.map((a) => `<td class="num">${esc(metas[a] || (a === ANOS[ANOS.length - 1] ? ind.meta ?? "—" : "—"))}</td>`).join("")}
+                        <td><div class="d-flex flex-wrap gap-3">${ANOS.map((a) => `<span class="text-nowrap"><span class="fs-12 text-muted d-block">${a}</span>${esc(metas[a] || (a === ANOS[ANOS.length - 1] ? ind.meta ?? "—" : "—"))}</span>`).join("")}</div></td>
                         <td>
                             ${
                                 l.editavel && !somenteLeitura()

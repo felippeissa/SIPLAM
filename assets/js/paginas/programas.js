@@ -24,7 +24,7 @@ import {
 } from "../dados/regras.js";
 import { montarShell, barraTitulo, somenteLeitura } from "../shell.js";
 import { criarFiltros, opcoesDe } from "../filtros.js";
-import { chip, statusChip, esc, faixaIndicadores } from "../ui.js";
+import { chip, statusChip, esc, faixaIndicadores, acoesDaLinha } from "../ui.js";
 import { chipsPendencias } from "../ui-financeiro.js";
 import { seloDoIcone } from "../icone-programa.js";
 import { selosDeMarcadores, iniciarDicasDeMarcador, marcadoresParaFiltro, opcoesDeMarcadorParaFiltro, abrirJanelaDeMarcadores } from "../cadastros/marcador.js";
@@ -114,18 +114,10 @@ function linhaPrograma(l) {
 
     return `
     <tr>
-        <td style="width:2.5rem">
-            ${
-                l.inis.length
-                    ? `<button class="btn-expandir" data-programa="${p.id}" aria-expanded="${aberto}" aria-label="${aberto ? "Recolher" : "Expandir"}">
-                <i class="ti ti-chevron-right"></i>
-            </button>`
-                    : ""
-            }
-        </td>
         <td>${selosDeMarcadores(p.marcadorIds, estado, p.marcadorObs)}</td>
         <td>
             <div class="d-flex align-items-center gap-2">
+                ${l.inis.length ? `<button class="btn-expandir" data-programa="${p.id}" aria-expanded="${aberto}" aria-label="${aberto ? "Recolher" : "Expandir"}"><i class="ti ti-chevron-right"></i></button>` : ""}
                 ${seloDoIcone(p)}
                 <div>
                     <a href="programa.html?id=${p.id}" class="fw-medium">${esc(p.nome)}</a>
@@ -134,35 +126,28 @@ function linhaPrograma(l) {
             </div>
             ${semCausas ? `<div class="fs-12 text-warning mt-1">Programa sem causas cadastradas — não é possível concluir uma Iniciativa nele.</div>` : ""}
         </td>
-        <td>${chip(PARTICIPACAO_LABEL[l.participacao], TOM_PARTICIPACAO[l.participacao])}</td>
+        <td>${chip(PARTICIPACAO_LABEL[l.participacao], TOM_PARTICIPACAO[l.participacao])}${l.inis.length ? `<div class="mt-1">${chipsPendencias(l.resumo)}</div>` : ""}</td>
         <td class="num">${l.inis.length || "—"}</td>
-        <td>${l.inis.length ? chipsPendencias(l.resumo) : "—"}</td>
         <td class="num">${l.financeiro.previsto ? moedaCurta(l.financeiro.previsto) : "—"}</td>
-        <td>
-            <div class="d-flex gap-1">
-                ${somenteLeitura() ? "" : `<button class="btn btn-sm btn-primary" data-nova="${p.id}" title="Nova Iniciativa"><i class="ti ti-plus"></i></button>`}
-                ${somenteLeitura() ? "" : `<button class="btn btn-sm btn-terciario btn-icon" data-marcar="${p.id}" title="Adicionar etiquetas" aria-label="Adicionar etiquetas a ${esc(p.nome)}"><i class="ti ti-tag-plus"></i></button>`}
-                <div class="dropdown">
-                    <button class="btn btn-sm btn-terciario btn-icon" data-bs-toggle="dropdown" aria-label="Mais ações" title="Mais ações"><i class="ti ti-dots-vertical"></i></button>
-                    <ul class="dropdown-menu dropdown-menu-end fs-13">
-                        <li><a class="dropdown-item" href="programa.html?id=${p.id}">Ver diagnóstico</a></li>
-                        ${
-                            somenteLeitura()
-                                ? ""
-                                : l.participacao === "sem_contribuicao"
-                                ? `<li><button class="dropdown-item" data-reconsiderar="${p.id}">Reconsiderar participação</button></li>`
-                                : l.inis.length === 0
-                                  ? `<li><button class="dropdown-item" data-sem="${p.id}">Marcar sem contribuição</button></li>`
-                                  : ""
-                        }
-                    </ul>
-                </div>
-            </div>
-        </td>
+        <td>${acoesDaLinha(
+            [
+                { icone: "ti-eye", rotulo: "Visualizar", link: `programa.html?id=${p.id}` },
+                ...[
+                    { icone: "ti-plus", rotulo: "Nova Iniciativa", dados: `data-nova="${p.id}"` },
+                    { icone: "ti-tag-plus", rotulo: "Adicionar etiquetas", dados: `data-marcar="${p.id}"` },
+                    l.participacao === "sem_contribuicao"
+                        ? { icone: "ti-rotate", rotulo: "Reconsiderar participação", dados: `data-reconsiderar="${p.id}"` }
+                        : l.inis.length === 0
+                          ? { icone: "ti-ban", rotulo: "Marcar sem contribuição", classe: "text-danger", dados: `data-sem="${p.id}"` }
+                          : { icone: "ti-ban", rotulo: "Marcar sem contribuição", bloqueada: "Marcar sem contribuição: o órgão já tem Iniciativa neste Programa" },
+                ].map((a) => (somenteLeitura() ? { icone: a.icone, rotulo: a.rotulo, bloqueada: `${a.rotulo}: o seu perfil só consulta` } : a)),
+            ],
+            p.nome
+        )}</td>
     </tr>
     ${
         aberto
-            ? `<tr class="linha-filha"><td></td><td colspan="7" class="py-3">
+            ? `<tr class="linha-filha"><td colspan="6" class="py-3">
         <table class="table table-sm tabela-aninhada mb-0">
             <thead><tr>
                 <th>Iniciativa</th><th style="width:11rem">Status</th><th class="num" style="width:6rem">Entregas</th>
@@ -181,7 +166,7 @@ function linhaPrograma(l) {
                     <td class="num">${moedaCurta(fin.previsto)}</td>
                     <td>
                         <a href="iniciativa.html?id=${i.id}" class="btn btn-sm btn-icon btn-terciario" title="Visualizar" aria-label="Visualizar ${esc(i.nome)}"><i class="ti ti-eye fs-16"></i></a>
-                        ${somenteLeitura() ? "" : `<button class="btn btn-sm btn-icon btn-terciario" data-excluir="${i.id}" title="Excluir" aria-label="Excluir ${esc(i.nome)}"><i class="ti ti-trash fs-16"></i></button>`}
+                        ${somenteLeitura() ? "" : `<button class="btn btn-sm btn-icon btn-terciario text-danger" data-excluir="${i.id}" title="Excluir" aria-label="Excluir ${esc(i.nome)}"><i class="ti ti-trash fs-16"></i></button>`}
                     </td>
                 </tr>`;
                     })
@@ -213,14 +198,12 @@ function montar() {
             <table class="table table-hover mb-0">
                 <thead>
                     <tr>
-                        <th></th>
                         <th style="width:9rem">Etiqueta</th>
                         <th>Programa</th>
-                        <th style="width:12rem">Participação</th>
+                        <th style="width:14rem">Participação</th>
                         <th class="num" style="width:6rem">Iniciativas</th>
-                        <th style="width:14rem">Pendências</th>
                         <th class="num" style="width:8rem">Previsto</th>
-                        <th style="width:7rem">Ações</th>
+                        <th style="width:10rem">Ações</th>
                     </tr>
                 </thead>
                 <tbody id="corpo-programas"></tbody>
@@ -250,7 +233,7 @@ function render() {
     );
     document.getElementById("corpo-programas").innerHTML =
         ls.length === 0
-            ? '<tr><td colspan="8" class="text-center text-muted py-4 fs-12">Nenhum Programa corresponde ao filtro.</td></tr>'
+            ? '<tr><td colspan="6" class="text-center text-muted py-4 fs-12">Nenhum Programa corresponde ao filtro.</td></tr>'
             : ls.map(linhaPrograma).join("");
     document.getElementById("ordem").value = ordem;
 

@@ -55,6 +55,9 @@ export function montarFormulario(cfg) {
 
     // `leituraDoItem`: o registro é visível, mas não é desta pessoa editar (o marcador que o administrador pôs no perfil).
     if (!novo && cfg.leituraDoItem?.(original, estado)) leitura = true;
+    // `?ver=1`: a pessoa pediu só para ver. Quem pode editar segue para a edição pelo botão.
+    const podeEditarAqui = !leitura;
+    if (!novo && new URLSearchParams(location.search).has("ver")) leitura = true;
 
     const opcoesPai = () => (cfg.pai ? (estado[cfg.pai.colecao] ?? []) : []);
 
@@ -92,11 +95,6 @@ export function montarFormulario(cfg) {
     function camposPrincipais() {
         return `
         <div class="row">
-            ${
-                usos
-                    ? `<div class="col-12"><div class="alert alert-light border fs-13"><i class="ti ti-lock me-1"></i>Não pode ser excluíd${fim}: está vinculad${fim} a <strong>${esc(descreverVinculos(vinculos))}</strong>. Desfaça esses vínculos antes.</div></div>`
-                    : ""
-            }
             ${cfg.antes ? `<div class="col-12">${cfg.antes(edicao, estado)}</div>` : ""}
             ${nomeNoExtra ? "" : `<div class="col-12">${campoNome}</div>`}
 
@@ -164,7 +162,9 @@ export function montarFormulario(cfg) {
 
     function acoes() {
         if (leitura) {
-            return `<a href="${voltar}" class="btn btn-primary">Voltar</a>`;
+            return podeEditarAqui
+                ? `<a href="${voltar}" class="btn btn-outline-primary">Voltar</a><a href="?id=${encodeURIComponent(id)}" class="btn btn-primary">Editar</a>`
+                : `<a href="${voltar}" class="btn btn-primary">Voltar</a>`;
         }
         const excluir =
             novo || !cfg.podeExcluir
@@ -199,6 +199,11 @@ export function montarFormulario(cfg) {
         const escopo = document.getElementById("formulario");
         limparAoDigitar(escopo);
         if (!leitura) cfg.extra?.ligar?.(escopo, estado);
+        // Os blocos próprios de cada cadastro (tabelas, catálogos) não sabem que é só visualização: trava-se aqui.
+        else {
+            escopo.querySelectorAll("input, select, textarea").forEach((c) => (c.disabled = true));
+            escopo.querySelectorAll("button:not([data-bs-toggle])").forEach((b) => b.classList.add("d-none"));
+        }
         ligar();
     }
 

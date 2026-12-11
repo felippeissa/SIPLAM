@@ -146,11 +146,6 @@ export function montarFormularioIniciativa({ novo }) {
 
     function campos() {
         return `
-        ${
-            vinculos.length
-                ? `<div class="alert alert-light border fs-13"><i class="ti ti-lock me-1"></i>Não pode ser excluída: está vinculada a <strong>${esc(descreverVinculos(vinculos))}</strong>. Desfaça esses vínculos antes.</div>`
-                : ""
-        }
         <div class="mb-3">
             <label class="form-label" for="f-nome">Nome da iniciativa <span class="text-danger">*</span></label>
             <input type="text" class="form-control" id="f-nome" value="${esc(edicao.nome ?? "")}"
@@ -175,7 +170,7 @@ export function montarFormularioIniciativa({ novo }) {
         const excluir = novo
             ? ""
             : `<button type="button" class="btn btn-danger" id="excluir"
-                ${vinculos.length ? `disabled title="Não pode ser excluída: está vinculada a ${esc(descreverVinculos(vinculos))}"` : ""}>
+                ${vinculos.length ? `aria-disabled="true" style="opacity:.65" title="Não pode ser excluída: está vinculada a ${esc(descreverVinculos(vinculos))}"` : ""}>
                 Excluir
             </button>`;
         return `

@@ -398,7 +398,7 @@ function render() {
                         <td><input class="form-control form-control-sm" data-sub="${i}" data-campo="gomap" value="${esc(x.gomap ?? "")}"${dis} /></td>`
                                 : ""
                         }
-                        <td class="text-end">${editavel ? `<button type="button" class="btn btn-sm btn-icon btn-terciario" data-sub-del="${i}" title="Remover subentrega" aria-label="Remover subentrega"><i class="ti ti-trash fs-16"></i></button>` : ""}</td>
+                        <td class="text-end">${editavel ? `<button type="button" class="btn btn-sm btn-icon btn-terciario text-danger" data-sub-del="${i}" title="Remover subentrega" aria-label="Remover subentrega"><i class="ti ti-trash fs-16"></i></button>` : ""}</td>
                     </tr>`
                         )
                         .join("") || `<tr><td colspan="${cat?.obra ? 9 : 6}" class="text-center text-muted fs-12 py-3">Nenhuma subentrega cadastrada.</td></tr>`}</tbody>
@@ -469,7 +469,7 @@ function render() {
                         <td><select class="form-select form-select-sm" data-cesta="${i}" data-campo="tipo"${dis}>${opcoes(TIPOS_METRICA, x.tipo)}</select></td>
                         <td><input class="form-control form-control-sm" data-cesta="${i}" data-campo="unidade" value="${esc(x.unidade ?? "")}" placeholder="min, %, nº"${dis} /></td>
                         <td><select class="form-select form-select-sm" data-cesta="${i}" data-campo="agregacao"${dis}>${opcoes(AGREGACOES, x.agregacao)}</select></td>
-                        <td class="text-end">${editavel ? `<button type="button" class="btn btn-sm btn-icon btn-terciario" data-cesta-del="${i}" title="Remover item" aria-label="Remover item"><i class="ti ti-trash fs-16"></i></button>` : ""}</td>
+                        <td class="text-end">${editavel ? `<button type="button" class="btn btn-sm btn-icon btn-terciario text-danger" data-cesta-del="${i}" title="Remover item" aria-label="Remover item"><i class="ti ti-trash fs-16"></i></button>` : ""}</td>
                     </tr>`
                         )
                         .join("") || '<tr><td colspan="5" class="text-center text-muted fs-12 py-3">Nenhum item na cesta.</td></tr>'}</tbody>
@@ -547,7 +547,7 @@ function render() {
                             (x, i) => `<tr>
                         <td><input class="form-control form-control-sm" data-marco="${i}" data-campo="nome" value="${esc(x.nome)}" placeholder="Ex.: Consulta pública"${dis} /></td>
                         <td><input type="number" class="form-control form-control-sm" data-marco="${i}" data-campo="peso" value="${esc(x.peso ?? "")}"${dis} /></td>
-                        <td class="text-end">${editavel ? `<button type="button" class="btn btn-sm btn-icon btn-terciario" data-marco-del="${i}" title="Remover marco" aria-label="Remover marco"><i class="ti ti-trash fs-16"></i></button>` : ""}</td>
+                        <td class="text-end">${editavel ? `<button type="button" class="btn btn-sm btn-icon btn-terciario text-danger" data-marco-del="${i}" title="Remover marco" aria-label="Remover marco"><i class="ti ti-trash fs-16"></i></button>` : ""}</td>
                     </tr>`
                         )
                         .join("") || '<tr><td colspan="3" class="text-center text-muted fs-12 py-3">Nenhum marco cadastrado.</td></tr>'}</tbody>
@@ -838,8 +838,12 @@ document.addEventListener("click", (ev) => {
     }
     const subDel = alvo("[data-sub-del]");
     if (subDel) {
-        gravarSubentregas(entrega, (entrega.subentregas ?? []).filter((_, i) => i !== Number(subDel.dataset.subDel)));
-        return render();
+        confirmarAcao({ titulo: "Remover subentrega?", texto: "A subentrega será removida.", confirmar: "Remover", cancelar: "Cancelar" }).then((sim) => {
+            if (!sim) return;
+            gravarSubentregas(entrega, (entrega.subentregas ?? []).filter((_, i) => i !== Number(subDel.dataset.subDel)));
+            render();
+        });
+        return;
     }
     if (alvo("[data-cesta-add]")) {
         alterar({ cesta: [...(entrega.cesta ?? []), { nome: "", tipo: TIPOS_METRICA[0], unidade: "", agregacao: AGREGACOES[0] }] });
@@ -847,8 +851,12 @@ document.addEventListener("click", (ev) => {
     }
     const cestaDel = alvo("[data-cesta-del]");
     if (cestaDel) {
-        alterar({ cesta: (entrega.cesta ?? []).filter((_, i) => i !== Number(cestaDel.dataset.cestaDel)) });
-        return render();
+        confirmarAcao({ titulo: "Remover item?", texto: "O item será removido da cesta.", confirmar: "Remover", cancelar: "Cancelar" }).then((sim) => {
+            if (!sim) return;
+            alterar({ cesta: (entrega.cesta ?? []).filter((_, i) => i !== Number(cestaDel.dataset.cestaDel)) });
+            render();
+        });
+        return;
     }
     if (alvo("[data-marco-add]")) {
         alterar({ marcos: [...(entrega.marcos ?? []), { nome: "", peso: "" }] });
@@ -856,8 +864,12 @@ document.addEventListener("click", (ev) => {
     }
     const marcoDel = alvo("[data-marco-del]");
     if (marcoDel) {
-        alterar({ marcos: (entrega.marcos ?? []).filter((_, i) => i !== Number(marcoDel.dataset.marcoDel)) });
-        return render();
+        confirmarAcao({ titulo: "Remover marco?", texto: "O marco será removido.", confirmar: "Remover", cancelar: "Cancelar" }).then((sim) => {
+            if (!sim) return;
+            alterar({ marcos: (entrega.marcos ?? []).filter((_, i) => i !== Number(marcoDel.dataset.marcoDel)) });
+            render();
+        });
+        return;
     }
 });
 

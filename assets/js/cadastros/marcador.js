@@ -197,6 +197,8 @@ export const marcador = {
 
     visivel,
     leituraDoItem: soLeitura,
+    // No máximo 6 colunas, contando a caixa de seleção: a descrição fica na visualização.
+    semDescricao: true,
 
     // Alteração em lote: marca-se as linhas e troca-se de uma vez quem vê ou quem gere.
     emLote: {
@@ -362,14 +364,16 @@ export function selosDeMarcadores(ids, estado, observacoes = {}) {
     const todos = new Map((estado.marcadores ?? []).map((m) => [m.id, m]));
     const lista = (ids ?? []).map((id) => todos.get(id)).filter(Boolean);
     if (!lista.length) return '<span class="text-muted">—</span>';
-    return `<span class="d-inline-flex flex-wrap gap-1" style="min-width:9.25rem">${lista
-        .map(
-            (m) => `<span class="badge rounded-pill d-inline-flex align-items-center justify-content-center p-0"
-                  style="background:${esc(m.cor ?? CORES[0])};width:24px;height:24px" tabindex="0"
-                  data-marcador-nome="${esc(m.nome)}" data-marcador-desc="${esc(m.descricao ?? "")}" data-marcador-dimensao="${esc(nomeDaDimensao(estado, m.dimensao))}" data-marcador-tipo="${esc(m.tipo ?? "")}" data-marcador-obs="${esc(observacoes?.[m.id] ?? "")}" aria-label="Etiqueta ${esc(m.nome)}">
-                <i class="ti ti-tag fs-14 text-white"></i></span>`
-        )
-        .join("")}</span>`;
+    // O nome fica à vista (10/12/2026) e nunca quebra a linha: a segunda etiqueta só entra se os dois nomes forem
+    // curtos; o que não cabe vira "+N", com os nomes na dica.
+    const cabem = lista.length > 1 && lista[0].nome.length + lista[1].nome.length <= 18 ? 2 : 1;
+    const [vistas, resto] = [lista.slice(0, cabem), lista.slice(cabem)];
+    const selo = (m) => `<span class="badge d-inline-block text-truncate fs-xxs fw-medium text-white" style="background:${esc(m.cor ?? CORES[0])};max-width:10rem" tabindex="0"
+                  data-marcador-nome="${esc(m.nome)}" data-marcador-desc="${esc(m.descricao ?? "")}" data-marcador-dimensao="${esc(nomeDaDimensao(estado, m.dimensao))}" data-marcador-tipo="${esc(m.tipo ?? "")}" data-marcador-obs="${esc(observacoes?.[m.id] ?? "")}" aria-label="Etiqueta ${esc(m.nome)}">${esc(m.nome)}</span>`;
+    const mais = resto.length
+        ? `<span class="badge bg-light text-body border fs-xxs" tabindex="0" data-marcador-nome="Mais ${resto.length}" data-marcador-desc="${esc(resto.map((m) => m.nome).join(" · "))}" data-marcador-dimensao="" data-marcador-tipo="" data-marcador-obs="" aria-label="Mais ${resto.length}: ${esc(resto.map((m) => m.nome).join(", "))}">+${resto.length}</span>`
+        : "";
+    return `<span class="d-inline-flex flex-nowrap align-items-center gap-1">${vistas.map(selo).join("")}${mais}</span>`;
 }
 
 /** Liga a dica (nome em destaque e descrição) dos selos que estão dentro de `raiz`. */
@@ -598,7 +602,7 @@ export function abrirJanelaDeMarcadores({ titulo, selecionados, observacoes, est
                     </span>
                     ${
                         meu
-                            ? `<button type="button" class="btn btn-sm btn-icon btn-terciario flex-shrink-0" data-tirar="${esc(i.id)}"
+                            ? `<button type="button" class="btn btn-sm btn-icon btn-terciario text-danger flex-shrink-0" data-tirar="${esc(i.id)}"
                             title="Tirar esta etiqueta" aria-label="Tirar a etiqueta ${esc(m.nome)}"><i class="ti ti-x"></i></button>`
                             : `<span class="text-muted flex-shrink-0 px-2" title="Etiqueta de outra pessoa: só quem pode usá-la a tira"><i class="ti ti-lock"></i></span>`
                     }

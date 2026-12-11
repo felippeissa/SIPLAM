@@ -5,7 +5,7 @@
  * criar, tabela e o lápis na última coluna. Criar e editar são telas à parte.
  */
 import { montarShell, barraTitulo, somenteLeitura, url } from "../shell.js";
-import { esc } from "../ui.js";
+import { esc, acoesDaLinha } from "../ui.js";
 import { criarFiltros, opcoesDe } from "../filtros.js";
 import { equipeDoPlano, funcoesDe } from "../ppa-equipe-dados.js";
 
@@ -60,7 +60,13 @@ function montar() {
                 <td><span class="fw-medium">${esc(m.nome)}</span><span class="d-block fs-12 text-muted">${esc(m.orgao || "—")}</span></td>
                 <td class="fs-13 text-muted">${esc(m.perfil)}</td>
                 <td class="fs-13">${esc(m.funcao)}</td>
-                <td class="text-end coluna-acoes"><a href="${editar(m.id)}" class="btn btn-sm btn-icon btn-terciario" title="${leitura ? "Visualizar" : "Editar"}" aria-label="${leitura ? "Visualizar" : "Editar"} ${esc(m.nome)}"><i class="ti ${leitura ? "ti-eye" : "ti-pencil"} fs-16"></i></a></td>
+                <td class="text-end coluna-acoes">${acoesDaLinha(
+                    [
+                        leitura ? { icone: "ti-pencil", rotulo: "Editar", bloqueada: "Editar: o seu perfil só consulta" } : { icone: "ti-pencil", rotulo: "Editar", link: editar(m.id) },
+                        { icone: "ti-eye", rotulo: "Visualizar", link: `${editar(m.id)}${editar(m.id).includes("?") ? "&" : "?"}ver=1` },
+                    ],
+                    m.nome
+                )}</td>
             </tr>`
             )
             .join("");

@@ -8,9 +8,11 @@
  * A configuração é única de propósito: listagem e formulário discordarem sobre
  * o que o cadastro tem é o tipo de erro que só aparece em produção.
  */
-import { obterEstado, ppaCorrente } from "./dados/store.js";
+import { obterEstado, ppaCorrente, updItem } from "./dados/store.js";
 import { montarShell, barraTitulo, somenteLeitura, url } from "./shell.js";
-import { esc, criarPaginacao } from "./ui.js";
+import { esc, criarPaginacao, acoesDaLinha } from "./ui.js";
+import { confirmarAcao } from "./confirmar.js";
+import { avisar } from "./toast.js";
 import { criarFiltros, opcoesDe } from "./filtros.js";
 
 export function montarLista(cfg) {
@@ -124,6 +126,25 @@ export function montarLista(cfg) {
     const editar = (id) => url(`${cfg.pasta}/editar.html?id=${encodeURIComponent(id)}`);
 
     const soVer = (i) => leitura || !!cfg.leituraDoItem?.(i, estado);
+    const ver = (id) => `${editar(id)}&ver=1`;
+    // Inativar direto da lista só existe onde o registro tem situação (o Indicador).
+    const temSituacao = (cfg.filtros ?? []).some((f) => f.campo === "situacao");
+    const acoes = (i) => {
+        const inativo = i.situacao === "Inativo";
+        const bloqueio = (rotulo, icone) => ({ icone, rotulo, bloqueada: `${rotulo}: sem permissão para alterar este registro` });
+        return acoesDaLinha(
+            [
+                soVer(i) ? bloqueio("Editar", "ti-pencil") : { icone: "ti-pencil", rotulo: "Editar", link: editar(i.id) },
+                { icone: "ti-eye", rotulo: "Visualizar", link: ver(i.id) },
+                ...(temSituacao
+                    ? [soVer(i)
+                          ? bloqueio(inativo ? "Reativar" : "Inativar", inativo ? "ti-player-play" : "ti-ban")
+                          : { icone: inativo ? "ti-player-play" : "ti-ban", rotulo: inativo ? "Reativar" : "Inativar", classe: inativo ? "" : "text-danger", dados: `data-situacao-item="${esc(i.id)}"` }]
+                    : []),
+            ],
+            i.nome
+        );
+    };
 
     /**
      * Alteração em lote (`cfg.emLote.acoes`): uma caixa no começo de cada linha e, com alguma marcada, um botão ao lado
@@ -162,7 +183,7 @@ export function montarLista(cfg) {
     function linhas() {
         const lista = itens().filter((i) => filtros.passa(i));
 
-        const colunas = (lote ? 1 : 0) + 2 + (cfg.semDescricao ? 0 : 1) + (cfg.pai ? 1 : 0) + extras.length + (cfg.codigo ? 1 : 0);
+        const colunas = (lote ? 1 : 0) + 2 + (cfg.semDescricao ? 0 : 1) + (cfg.pai ? 1 : 0) + extras.length;
 
         if (lista.length === 0) {
             return `<tr><td colspan="${colunas}" class="text-center text-muted py-4 fs-12">
@@ -181,14 +202,12 @@ export function montarLista(cfg) {
                             ${selecionados.has(i.id) ? "checked" : ""} ${soVer(i) ? 'disabled title="Sem permissão para alterar este registro"' : ""} /></td>`
                         : ""
                 }
-                ${cfg.codigo ? `<td class="codigo text-muted">${esc(cfg.codigo(i, estado))}</td>` : ""}
-                <td class="fw-medium">${cfg.nomeHtml ? cfg.nomeHtml(i, estado) : esc(i.nome)}</td>
+                <td class="fw-medium">${cfg.codigo ? `<span class="codigo text-muted">${esc(cfg.codigo(i, estado))} - </span>` : ""}<a href="${ver(i.id)}">${cfg.nomeHtml ? cfg.nomeHtml(i, estado) : esc(i.nome)}</a></td>
                 ${cfg.pai ? `<td class="fs-13 text-muted">${esc(nomeDoPai(i))}</td>` : ""}
                 ${extras.map((c) => `<td class="fs-13 text-muted">${c.valor(i, estado)}</td>`).join("")}
                 ${cfg.semDescricao ? "" : `<td class="fs-13 text-muted">${esc(i.descricao || "—")}</td>`}
                 <td class="text-end coluna-acoes">
-                    <a href="${editar(i.id)}" class="btn btn-sm btn-icon btn-terciario" title="${soVer(i) ? "Visualizar" : "Editar"}"
-                       aria-label="${soVer(i) ? "Visualizar" : "Editar"} ${esc(i.nome)}"><i class="ti ${soVer(i) ? "ti-eye" : "ti-pencil"} fs-16"></i></a>
+                    ${acoes(i)}
                 </td>
             </tr>`
             )
@@ -216,7 +235,6 @@ export function montarLista(cfg) {
                     <thead>
                         <tr>
                             ${lote ? '<th style="width:2.5rem"><input class="form-check-input" type="checkbox" id="lote-todos" aria-label="Selecionar todos os da lista" /></th>' : ""}
-                            ${cfg.codigo ? '<th class="codigo" style="width:5rem">Nº</th>' : ""}
                             <th style="width:22rem">${esc(cfg.singular)}</th>
                             ${cfg.pai ? `<th style="width:18rem">${esc(cfg.pai.rotulo)}</th>` : ""}
                             ${extras.map((c) => `<th style="width:12rem">${esc(c.rotulo)}</th>`).join("")}
@@ -231,6 +249,18 @@ export function montarLista(cfg) {
         </div>`;
 
         paginacao.ligar();
+        document.getElementById("conteudo").addEventListener("click", async (e) => {
+            const b = e.target.closest("[data-situacao-item]");
+            if (!b) return;
+            const item = itens().find((x) => x.id === b.dataset.situacaoItem);
+            if (!item) return;
+            const nova = item.situacao === "Inativo" ? "Ativo" : "Inativo";
+            const verbo = nova === "Inativo" ? "Inativar" : "Reativar";
+            if (!(await confirmarAcao({ titulo: `${verbo} ${cfg.singular.toLowerCase()}?`, texto: item.nome, confirmar: verbo, cancelar: "Cancelar" }))) return;
+            updItem(cfg.colecao, item.id, { ...item, situacao: nova });
+            refazer();
+            avisar(`${cfg.singular} ${nova === "Inativo" ? "inativado" : "reativado"} com sucesso.`);
+        });
         if (lote) {
             const conteudo = document.getElementById("conteudo");
             conteudo.addEventListener("change", (e) => {

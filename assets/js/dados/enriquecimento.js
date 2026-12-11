@@ -145,14 +145,6 @@ export function enriquecerCadastros(base) {
     if (base.cadastrosEnriquecidos === 1) return;
     base.cadastrosEnriquecidos = 1;
 
-    // Indicadores, subcausas e grupos populacionais de demonstração valem para qualquer plano: os Problemas e as
-    // Causas do plano vigente já apontam para eles, e a lista do plano vigente aparecia vazia. Sem `ppaId`, o
-    // registro aparece em todo plano (o mesmo critério dos marcadores de exemplo).
-    const doSeed = { indicadores: /^in-\d+$/, subcausas: /^sc-\d+$/, populacoes: /^pop-\d+$/ };
-    for (const [colecao, padrao] of Object.entries(doSeed)) {
-        for (const r of base[colecao] ?? []) if (padrao.test(r.id)) r.ppaId = "";
-    }
-
     for (const ind of base.indicadores ?? []) {
         const impacto = METAS_IMPACTO[ind.id];
         if (impacto) {
@@ -451,4 +443,97 @@ export function garantirFluxoDasEntregas(base) {
             });
         });
     }
+}
+
+/* ---------- um indicador por plano ---------- */
+
+/** "4,2%" → { valor: 4.2, casas: 1, antes: "", depois: "%" }. Sem número, nulo. */
+function numeroDe(texto) {
+    const m = String(texto ?? "").match(/^(\D*?)(-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:,\d+)?)(.*)$/);
+    if (!m) return null;
+    return { valor: Number(m[2].replace(/\./g, "").replace(",", ".")), casas: (m[2].split(",")[1] ?? "").length, antes: m[1], depois: m[3] };
+}
+const escrever = (n, valor) => n.antes + Math.max(0, valor).toLocaleString("pt-BR", { minimumFractionDigits: n.casas, maximumFractionDigits: n.casas }) + n.depois;
+
+/**
+ * Cada plano tem os seus indicadores (10/12/2026). Os de exemplo nasceram sem plano e eram os mesmos para o
+ * 2024–2027 e o 2028–2031. O 2028 fica com os originais; o 2024 ganha uma cópia, com linha de base anterior, metas
+ * dos seus anos que chegam à linha de base do plano seguinte e o apurado dos anos já fechados.
+ */
+export function garantirIndicadoresPorPlano(base) {
+    if (base.indicadoresPorPlano) return;
+    base.indicadoresPorPlano = true;
+    const antigo = (base.ppas ?? []).find((p) => p.id === "ppa-2024");
+    const atual = (base.ppas ?? []).find((p) => p.id === "ppa-2028");
+    if (!antigo || !atual) return;
+
+    const programas = new Set((base.programas ?? []).filter((p) => p.ppaId === antigo.id).map((p) => p.id));
+    const doAntigo = [
+        ...(base.programas ?? []).filter((p) => programas.has(p.id)),
+        ...(base.problemas ?? []).filter((p) => p.ppaId === antigo.id),
+        ...(base.iniciativas ?? []).filter((i) => programas.has(i.programaId)),
+    ];
+
+    for (const ind of (base.indicadores ?? []).filter((i) => !i.ppaId)) {
+        ind.ppaId = atual.id;
+        const usam = doAntigo.filter((r) => (r.indicadorIds ?? []).includes(ind.id));
+        if (!usam.length) continue;
+
+        const id = `${ind.id}-2024`;
+        const partida = numeroDe(ind.linhaBase);
+        // Para onde o indicador vai no plano novo diz de onde ele veio no anterior.
+        const alvo = numeroDe((ind.metas ?? []).at(-1)?.valor) ?? partida;
+        const antes = partida ? partida.valor - (alvo.valor - partida.valor) : 0;
+        const anos = [2024, 2025, 2026, 2027];
+        const metas = anos.map((ano, n) => {
+            const fracao = (n + 1) / anos.length;
+            const valor = partida ? escrever(partida, antes + (partida.valor - antes) * fracao) : ind.metas?.[n]?.valor ?? "";
+            const apurado = ano < 2027 && partida ? escrever(partida, antes + (partida.valor - antes) * fracao * [1.04, 0.97, 0.92][n]) : "";
+            return {
+                id: `meta-${id}-${ano}`,
+                referencia: String(ano),
+                valor,
+                valorReferencia: apurado,
+                responsavel: ind.metas?.[0]?.responsavel ?? "Secretário(a) de Estado",
+                orgao: ind.metas?.[0]?.orgao ?? ind.orgaos?.[0] ?? "",
+                situacao: ano === 2024 ? "Atingida" : ano === 2025 ? "Não atingida" : ano === 2026 ? "Em andamento" : "Não iniciada",
+            };
+        });
+        base.indicadores.push({
+            ...structuredClone(ind),
+            id,
+            ppaId: antigo.id,
+            linhaBase: partida ? escrever(partida, antes) : ind.linhaBase,
+            dataLinhaBase: "2022-12-31",
+            criadoEm: "15/03/2023",
+            metas,
+        });
+        for (const r of usam) r.indicadorIds = r.indicadorIds.map((x) => (x === ind.id ? id : x));
+    }
+}
+
+/**
+ * Subcausa e População afetada também são de cada plano (11/12/2026), pela mesma regra dos indicadores: o 2028 fica
+ * com os registros originais e o 2024 ganha uma cópia dos que as suas Causas, Problemas e Programas usam.
+ */
+export function garantirCausasEPopulacoesPorPlano(base) {
+    if (base.causasEPopulacoesPorPlano) return;
+    base.causasEPopulacoesPorPlano = true;
+    const antigo = (base.ppas ?? []).find((p) => p.id === "ppa-2024");
+    const atual = (base.ppas ?? []).find((p) => p.id === "ppa-2028");
+    if (!antigo || !atual) return;
+
+    const doAntigo = (colecao) => (base[colecao] ?? []).filter((r) => r.ppaId === antigo.id);
+    const separar = (colecao, campo, quemUsa) => {
+        for (const registro of (base[colecao] ?? []).filter((r) => !r.ppaId)) {
+            registro.ppaId = atual.id;
+            const usam = quemUsa.filter((r) => (r[campo] ?? []).includes(registro.id));
+            if (!usam.length) continue;
+            const id = `${registro.id}-2024`;
+            base[colecao].push({ ...structuredClone(registro), id, ppaId: antigo.id, criadoEm: "15/03/2023" });
+            for (const r of usam) r[campo] = r[campo].map((x) => (x === registro.id ? id : x));
+        }
+    };
+    separar("subcausas", "subcausaIds", doAntigo("causas"));
+    separar("populacoes", "populacaoIds", [...doAntigo("problemas"), ...doAntigo("programas")]);
 }

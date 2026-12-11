@@ -8,7 +8,7 @@
  */
 import { obterEstado } from "../dados/store.js";
 import { iniciativasDoOrgao, entregasDaIniciativa, APTIDAO_LABEL, DISPONIBILIZACAO_LABEL } from "../dados/regras.js";
-import { montarShell, barraTitulo, visaoAtual } from "../shell.js";
+import { montarShell, barraTitulo, visaoAtual, somenteLeitura } from "../shell.js";
 import { seloDoIcone } from "../icone-programa.js";
 import { chip, statusChip, esc, secao } from "../ui.js";
 
@@ -68,6 +68,11 @@ if (!p) {
                     ${chip(DISPONIBILIZACAO_LABEL[p.disponibilizacao ?? "em_estruturacao"], p.disponibilizacao === "disponivel" ? "ok" : "neutro")}
                 </div>
                 </div>
+            </div>
+            <!-- GESIS 5.4: o secundário à esquerda, o primário à direita. Editar é só da Área Central. -->
+            <div class="d-flex flex-wrap gap-16 align-items-center">
+                <a href="${voltarPara}" class="btn btn-outline-primary">Voltar</a>
+                ${central && !somenteLeitura() ? `<a href="central-programas/editar.html?id=${encodeURIComponent(p.id)}" class="btn btn-primary">Editar</a>` : ""}
             </div>
         </div>
         <p class="fs-13 text-muted mt-2 mb-0">${esc(p.objetivoEstrategico)}</p>

@@ -58,19 +58,15 @@ function linhaProjeto(l) {
 
     return `
     <tr>
-        <td style="width:2.5rem">
+        <td><div class="d-flex align-items-center gap-2">
             <button class="btn-expandir" data-projeto="${p.id}" aria-expanded="${aberto}" aria-label="${aberto ? "Recolher" : "Expandir"}">
                 <i class="ti ti-chevron-right"></i>
             </button>
-        </td>
-        <td>
-            <div class="fw-medium"><span class="codigo text-muted me-2">${esc(p.codigo)}</span>${esc(p.nome)}</div>
-            <div class="fs-12 text-muted">${esc(p.fase)} · ${esc(p.cronograma)}</div>
-        </td>
+            <div><div class="fw-medium"><span class="codigo text-muted me-2">${esc(p.codigo)}</span>${esc(p.nome)}</div>
+            <div class="fs-12 text-muted">${esc(p.fase)} · ${esc(p.cronograma)}</div></div>
+        </div></td>
         <td class="fs-12">${esc(p.orgao)}</td>
         <td class="num">${l.entregas.length || l.vinculadas || "—"}</td>
-        <td class="num">${l.programas || "—"}</td>
-        <td class="num">${l.ipofs || "—"}</td>
         <td class="num">${moedaCurta(p.valorGlobal)}</td>
         <td class="num">${l.noPpa ? moedaCurta(l.noPpa) : "—"}</td>
         <td>
@@ -85,11 +81,13 @@ function linhaProjeto(l) {
     </tr>
     ${
         aberto
-            ? `<tr class="linha-filha"><td></td><td colspan="8" class="py-3">
+            ? `<tr class="linha-filha"><td colspan="6" class="py-3">
         <div class="row g-3">
             <div class="col-lg-5">
                 <div class="rotulo-secao mb-2">O Projeto no GOMAP</div>
                 <ul class="list-group list-group-flush fs-13">
+                    <li class="list-group-item px-0 d-flex justify-content-between"><span class="text-muted">Programas</span><span>${l.programas || "—"}</span></li>
+                    <li class="list-group-item px-0 d-flex justify-content-between"><span class="text-muted">IPOFs</span><span>${l.ipofs || "—"}</span></li>
                     <li class="list-group-item px-0 d-flex justify-content-between"><span class="text-muted">Fase</span><span>${esc(p.fase)}</span></li>
                     <li class="list-group-item px-0 d-flex justify-content-between"><span class="text-muted">Execução física</span><span>${p.execucao}%</span></li>
                     <li class="list-group-item px-0 d-flex justify-content-between"><span class="text-muted">Conclusão prevista</span><span>${esc(p.conclusaoPrevista)}</span></li>
@@ -123,12 +121,9 @@ function montar() {
             <table class="table table-hover mb-0">
                 <thead>
                     <tr>
-                        <th></th>
                         <th>Projeto GOMAP</th>
                         <th style="width:14rem">Órgão</th>
                         <th class="num" style="width:6rem">Entregas</th>
-                        <th class="num" style="width:6rem">Programas</th>
-                        <th class="num" style="width:5rem">IPOFs</th>
                         <th class="num" style="width:8rem">Valor global</th>
                         <th class="num" style="width:8rem">No PPA</th>
                         <th style="width:12rem">Situação</th>
@@ -164,7 +159,7 @@ function render() {
     );
     document.getElementById("corpo-projetos").innerHTML =
         ls.length === 0
-            ? '<tr><td colspan="9" class="text-center text-muted py-4 fs-12">Nenhum Projeto corresponde ao filtro.</td></tr>'
+            ? '<tr><td colspan="6" class="text-center text-muted py-4 fs-12">Nenhum Projeto corresponde ao filtro.</td></tr>'
             : ls.map(linhaProjeto).join("");
 }
 

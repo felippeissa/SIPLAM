@@ -9,7 +9,7 @@
  * registrar evento, tocar a data de atualização e gravar.
  */
 import { repovoarDados, repovoarIniciativas } from "./repovoamento.js";
-import { enriquecerCadastros, garantirPerfilDosMarcadores, garantirClassificacaoDosMarcadores, garantirEntregasDoDot, garantirTramitacaoDasIniciativas, garantirFluxoDasEntregas } from "./enriquecimento.js";
+import { enriquecerCadastros, garantirPerfilDosMarcadores, garantirClassificacaoDosMarcadores, garantirEntregasDoDot, garantirTramitacaoDasIniciativas, garantirFluxoDasEntregas, garantirIndicadoresPorPlano, garantirCausasEPopulacoesPorPlano } from "./enriquecimento.js";
 import { garantirDimensoes } from "./dimensoes-marcador.js";
 import { garantirUnidadesDeMedida } from "./unidades-medida.js";
 import { garantirEntregasCompletas } from "./entregas-completas.js";
@@ -674,6 +674,8 @@ function carregar() {
     garantirFluxoDasEntregas(base);
     repovoarDados(base);
     repovoarIniciativas(base);
+    garantirIndicadoresPorPlano(base);
+    garantirCausasEPopulacoesPorPlano(base);
 
     return base;
 }
@@ -1275,23 +1277,41 @@ export function vinculosDe(colecao, id) {
     const registro = (estado[colecao] ?? []).find((r) => r.id === id);
     if (!registro) return [];
     const contagem = new Map();
-    const soma = (c) => contagem.set(c, (contagem.get(c) ?? 0) + 1);
+    // Conta por plano: o mesmo cadastro pode ser usado em mais de um PPA, e a tela só mostra o atual (10/12/2026).
+    const soma = (c, r) => {
+        const porPlano = contagem.get(c) ?? contagem.set(c, new Map()).get(c);
+        const plano = r?.ppaId ?? "";
+        porPlano.set(plano, (porPlano.get(plano) ?? 0) + 1);
+    };
     for (const [nomeColecao, lista] of Object.entries(estado)) {
         if (!Array.isArray(lista) || SEM_VINCULO.has(nomeColecao)) continue;
         // usuário carrega o `ppaId` do plano em que se cadastrou, mas não está “dentro” dele
         if (colecao === "ppas" && nomeColecao === "usuarios") continue;
         for (const r of lista) {
             if (nomeColecao === colecao && r.id === id) continue;
-            if (JSON.stringify(r).includes(`"${id}"`)) soma(nomeColecao);
+            if (JSON.stringify(r).includes(`"${id}"`)) soma(nomeColecao, r);
         }
     }
     // Eixo e objetivo estratégico são apontados pelo nome nos Programas.
-    if (colecao === "eixos") estado.programas.filter((p) => p.eixo === registro.nome).forEach(() => soma("programas"));
-    if (colecao === "objetivos") estado.programas.filter((p) => p.objetivoEstrategico === registro.nome).forEach(() => soma("programas"));
-    return [...contagem].map(([c, qtd]) => ({ colecao: c, rotulo: ROTULO_CADASTRO[c] ?? c, qtd }));
+    if (colecao === "eixos") estado.programas.filter((p) => p.eixo === registro.nome).forEach((p) => soma("programas", p));
+    if (colecao === "objetivos") estado.programas.filter((p) => p.objetivoEstrategico === registro.nome).forEach((p) => soma("programas", p));
+    const atual = ppaCorrente(estado)?.id;
+    const nomeDoPlano = (ppaId) => {
+        if (!ppaId || ppaId === atual) return "no plano atual";
+        const p = (estado.ppas ?? []).find((x) => x.id === ppaId);
+        return p ? `no PPA ${p.primeiroAno}–${p.ultimoAno}` : "em outro plano";
+    };
+    return [...contagem].map(([c, porPlano]) => {
+        const qtd = [...porPlano.values()].reduce((a, b) => a + b, 0);
+        // Só detalha quando há uso fora do plano atual. O próprio PPA não se detalha.
+        const partes = new Map();
+        for (const [ppaId, n] of porPlano) partes.set(nomeDoPlano(ppaId), (partes.get(nomeDoPlano(ppaId)) ?? 0) + n);
+        const fora = colecao !== "ppas" && [...partes.keys()].some((k) => k !== "no plano atual");
+        return { colecao: c, rotulo: ROTULO_CADASTRO[c] ?? c, qtd, detalhe: fora ? [...partes].map(([k, n]) => `${n} ${k}`).join(", ") : "" };
+    });
 }
 
-export const descreverVinculos = (v) => v.map((x) => `${x.rotulo} (${x.qtd})`).join(", ");
+export const descreverVinculos = (v) => v.map((x) => `${x.rotulo} (${x.detalhe || x.qtd})`).join(", ");
 
 /** Excluir exige justificativa e registro livre de vínculos. */
 function podeExcluir(colecao, registro, justificativa) {

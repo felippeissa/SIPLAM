@@ -5,10 +5,11 @@
  * Programas, Eixos e Objetivos estratégicos. A lateral traz a situação, a
  * equipe e os documentos. Só leitura: editar o plano é no cadastro.
  */
+import { ligarAlteracaoDeSituacao } from "../alterar-situacao.js";
 import { situacaoPpa, ppaCorrente, updPpa, updPrograma, SITUACOES_PPA, eventosDeAuditoria } from "../dados/store.js";
 import { recursosDaIniciativa, moeda, DISPONIBILIZACAO_LABEL } from "../dados/regras.js";
 import { montarShell, barraTitulo, somenteLeitura, perfilAtual, visaoAtual, url } from "../shell.js";
-import { esc, chip, criarPaginacao, contagemComNomes } from "../ui.js";
+import { esc, chip, criarPaginacao, contagemComNomes, acoesDaLinha } from "../ui.js";
 import { confirmarExclusao } from "../confirmar.js";
 import { avisar } from "../toast.js";
 import { seloDoIcone } from "../icone-programa.js";
@@ -105,6 +106,8 @@ if (!ppa) {
         <a href="${voltar}" class="fw-semibold">Escolher outro plano</a>.</div></div>`;
 } else {
     render();
+    // Recarrega para a linha do tempo e os botões acompanharem a nova situação.
+    ligarAlteracaoDeSituacao(() => location.reload());
 }
 
 function render() {
@@ -129,39 +132,46 @@ function render() {
 
     const vazio = (t) => `<p class="text-muted fs-13 mb-0 py-3">${t}</p>`;
     // A última coluna é o lápis: leva à tela de edição do registro. Quem só consulta não a vê.
+    const verCadastro = (pasta, rid) => url(`${pasta}/editar.html?id=${encodeURIComponent(rid)}&ver=1`);
+    // O perfil de consulta vê os mesmos botões, bloqueados.
+    const seEdita = (acao) => (leitura ? { icone: acao.icone, rotulo: acao.rotulo, bloqueada: `${acao.rotulo}: o seu perfil só consulta` } : acao);
     const editar = (pasta, rid) =>
-        leitura
-            ? ""
-            : `<td class="text-end coluna-acoes"><a href="${url(`${pasta}/editar.html?id=${encodeURIComponent(rid)}`)}" class="btn btn-sm btn-icon btn-terciario" title="Editar" aria-label="Editar"><i class="ti ti-pencil fs-16"></i></a></td>`;
-    const tabela = (cab, linhas, semDados, { esquerda = 1, acoes = "4rem" } = {}) =>
+        `<td class="text-end coluna-acoes">${acoesDaLinha([
+            seEdita({ icone: "ti-pencil", rotulo: "Editar", link: url(`${pasta}/editar.html?id=${encodeURIComponent(rid)}`) }),
+            { icone: "ti-eye", rotulo: "Visualizar", link: verCadastro(pasta, rid) },
+        ])}</td>`;
+    const tabela = (cab, linhas, semDados, { esquerda = 1, acoes = "6rem", textos = [] } = {}) =>
         linhas.length
             ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
-                <thead><tr>${cab.map((c, i) => `<th${i >= esquerda ? ' class="text-end"' : ""}>${c}</th>`).join("")}${leitura ? "" : `<th class="text-end coluna-acoes" style="width:${acoes}">Ações</th>`}</tr></thead>
+                <thead><tr>${cab.map((c, i) => `<th${i >= esquerda && !textos.includes(i) ? ' class="text-end"' : ""}>${c}</th>`).join("")}<th class="text-end coluna-acoes" style="width:${acoes}">Ações</th></tr></thead>
                 <tbody>${linhas.join("")}</tbody></table></div>`
             : vazio(semDados);
 
-    // Na aba Programas, ao lado do lápis, o botão que abre a janela de marcadores — a mesma do Cadastro de Programa.
+    // Na aba Programas, ao lado do lápis, o botão que abre a janela de marcadores — a mesma do Cadastro de Programas.
     const acoesDoPrograma = (p) =>
-        leitura
-            ? ""
-            : `<td class="text-end coluna-acoes"><div class="d-inline-flex gap-1">
-                <a href="${url(`central-programas/editar.html?id=${encodeURIComponent(p.id)}`)}" class="btn btn-sm btn-icon btn-terciario" title="Editar" aria-label="Editar"><i class="ti ti-pencil fs-16"></i></a>
-                <button type="button" class="btn btn-sm btn-icon btn-terciario" data-marcar="${esc(p.id)}" title="Adicionar etiquetas" aria-label="Adicionar etiquetas a ${esc(p.nome)}"><i class="ti ti-tag-plus fs-16"></i></button>
-            </div></td>`;
+        `<td class="text-end coluna-acoes">${acoesDaLinha(
+            [
+                seEdita({ icone: "ti-pencil", rotulo: "Editar", link: url(`central-programas/editar.html?id=${encodeURIComponent(p.id)}`) }),
+                { icone: "ti-eye", rotulo: "Visualizar", link: url(`programa.html?id=${p.id}`) },
+                seEdita({ icone: "ti-tag-plus", rotulo: "Adicionar etiquetas", dados: `data-marcar="${esc(p.id)}"` }),
+            ],
+            p.nome
+        )}</td>`;
     const abaProgramas = tabela(
         ["Etiqueta", "Programa", "Iniciativas", "Previsto", "Disponibilização"],
         programas.map(
             (p) => `<tr data-eixo="${esc(p.eixo ?? "")}" data-marcadores="${esc((p.marcadorIds ?? []).join(","))}">
             <td>${selosDeMarcadores(p.marcadorIds, estado, p.marcadorObs)}</td>
             <td><div class="d-flex align-items-center gap-2">${seloDoIcone(p)}<div><a href="${url(`programa.html?id=${p.id}`)}" class="fw-medium">${esc(p.nome)}</a><span class="d-block fs-12 text-muted">${esc([p.codigo, p.eixo].filter(Boolean).join(" - "))}</span></div></div></td>
-            <td class="text-end">${contagemComNomes(iniciativasDo(p.id).map((i) => i.nome))}</td><td class="text-end">${moeda(previstoDo(p.id))}</td><td class="text-end">${chip(DISPONIBILIZACAO_LABEL[p.disponibilizacao ?? "em_estruturacao"], p.disponibilizacao === "disponivel" || p.disponibilizacao === "vigente" ? "ok" : "neutro")}</td>${acoesDoPrograma(p)}</tr>`
+            <td class="text-end">${contagemComNomes(iniciativasDo(p.id).map((i) => i.nome))}</td><td class="text-end">${moeda(previstoDo(p.id))}</td><td>${chip(DISPONIBILIZACAO_LABEL[p.disponibilizacao ?? "em_estruturacao"], p.disponibilizacao === "disponivel" || p.disponibilizacao === "vigente" ? "ok" : "neutro")}</td>${acoesDoPrograma(p)}</tr>`
         ),
         "Este plano ainda não tem Programas.",
-        { esquerda: 2, acoes: "6rem" }
+        { esquerda: 2, acoes: "8rem", textos: [4] }
     );
     const nomes = (lista) => lista.map((r) => r.nome);
     const nomeDe = (colecao, rid) => (estado[colecao] ?? []).find((r) => r.id === rid)?.nome;
-    const celNome = (r) => `<td><span class="fw-medium">${esc(r.nome ?? r.titulo ?? "—")}</span><span class="d-block fs-12 text-muted">${esc(r.descricao ?? r.justificativa ?? "")}</span></td>`;
+    const nomeLink = (r, pasta) => (leitura ? `<span class="fw-medium">${esc(r.nome ?? r.titulo ?? "—")}</span>` : `<a href="${verCadastro(pasta, r.id)}" class="fw-medium">${esc(r.nome ?? r.titulo ?? "—")}</a>`);
+    const celNome = (r, pasta) => `<td>${nomeLink(r, pasta)}<span class="d-block fs-12 text-muted">${esc(r.descricao ?? r.justificativa ?? "")}</span></td>`;
     const num = (conteudo) => `<td class="text-end">${conteudo}</td>`;
     const somaPrevisto = (lista) => moeda(lista.reduce((t, p) => t + previstoDo(p.id), 0));
 
@@ -169,7 +179,7 @@ function render() {
         ["Eixo", "Objetivos", "Programas", "Previsto"],
         eixos.map((e) => {
             const doEixo = programas.filter((p) => p.eixo === e.nome);
-            return `<tr>${celNome(e)}${num(contagemComNomes(nomes(objetivos.filter((o) => o.eixoId === e.id))))}${num(contagemComNomes(nomes(doEixo)))}${num(somaPrevisto(doEixo))}${editar("central-eixo", e.id)}</tr>`;
+            return `<tr>${celNome(e, "central-eixo")}${num(contagemComNomes(nomes(objetivos.filter((o) => o.eixoId === e.id))))}${num(contagemComNomes(nomes(doEixo)))}${num(somaPrevisto(doEixo))}${editar("central-eixo", e.id)}</tr>`;
         }),
         "Este plano ainda não tem Eixos."
     );
@@ -178,7 +188,7 @@ function render() {
         objetivos.map((o) => {
             const dele = programas.filter((p) => p.objetivoEstrategico === o.nome);
             const eixo = nomeDe("eixos", o.eixoId) ?? "";
-            return `<tr data-eixo="${esc(eixo)}">${celNome(o)}<td>${esc(eixo || "—")}</td>${num(contagemComNomes(nomes(dele)))}${num(somaPrevisto(dele))}${editar("central-objetivo", o.id)}</tr>`;
+            return `<tr data-eixo="${esc(eixo)}">${celNome(o, "central-objetivo")}<td>${esc(eixo || "—")}</td>${num(contagemComNomes(nomes(dele)))}${num(somaPrevisto(dele))}${editar("central-objetivo", o.id)}</tr>`;
         }),
         "Este plano ainda não tem Objetivos estratégicos.",
         { esquerda: 2 }
@@ -196,7 +206,7 @@ function render() {
             const subs = (c.subcausaIds ?? []).map((x) => nomeDe("subcausas", x)).filter(Boolean);
             const probs = problemas.filter((p) => (p.causaIds ?? []).includes(c.id));
             const inis = (c.iniciativaIds ?? []).map((x) => nomeDe("iniciativas", x)).filter(Boolean);
-            return `<tr>${celNome(c)}${num(contagemComNomes(subs))}${num(contagemComNomes(nomes(probs)))}${num(contagemComNomes(inis))}${editar("central-causa", c.id)}</tr>`;
+            return `<tr>${celNome(c, "central-causa")}${num(contagemComNomes(subs))}${num(contagemComNomes(nomes(probs)))}${num(contagemComNomes(inis))}${editar("central-causa", c.id)}</tr>`;
         }),
         "Este plano ainda não tem Causas."
     );
@@ -204,7 +214,7 @@ function render() {
         ["Indicador", "Tipo", "Unidade", "Linha de base", `Meta ${ppa.ultimoAno}`],
         indicadores.map((ind) => {
             const meta = (ind.metas ?? []).find?.((m) => String(m.referencia) === String(ppa.ultimoAno));
-            return `<tr>${celNome(ind)}<td>${esc(ind.tipo || "—")}</td><td>${esc(ind.unidade || "—")}</td>${num(esc(ind.linhaBase || "—"))}${num(esc(meta?.valor || "—"))}${editar("central-indicador", ind.id)}</tr>`;
+            return `<tr>${celNome(ind, "central-indicador")}<td>${esc(ind.tipo || "—")}</td><td>${esc(ind.unidade || "—")}</td>${num(esc(ind.linhaBase || "—"))}${num(esc(meta?.valor || "—"))}${editar("central-indicador", ind.id)}</tr>`;
         }),
         "Este plano ainda não tem Indicadores.",
         { esquerda: 3 }
@@ -214,7 +224,7 @@ function render() {
         problemas.map((pb) => {
             const suas = (pb.causaIds ?? []).map((x) => nomeDe("causas", x)).filter(Boolean);
             const progs = programas.filter((p) => p.problemaId === pb.id || (!p.problemaId && pb.id === `pb-${p.id}`));
-            return `<tr>${celNome(pb)}${num(contagemComNomes(suas))}${num(contagemComNomes(nomes(progs)))}${editar("central-problema", pb.id)}</tr>`;
+            return `<tr>${celNome(pb, "central-problema")}${num(contagemComNomes(suas))}${num(contagemComNomes(nomes(progs)))}${editar("central-problema", pb.id)}</tr>`;
         }),
         "Este plano ainda não tem Problemas."
     );
@@ -242,7 +252,7 @@ function render() {
                     d.indice !== undefined
                         ? `<button type="button" class="btn btn-sm btn-icon btn-terciario" data-baixar="${d.indice}" ${d.baixavel ? "" : "disabled"} title="${d.baixavel ? "Baixar documento" : "Arquivo não guardado"}" aria-label="Baixar documento"><i class="ti ti-download fs-16"></i></button>${
                               gerenciaDocumentos
-                                  ? `<button type="button" class="btn btn-sm btn-icon btn-terciario" data-remover="${d.indice}" title="Excluir documento" aria-label="Excluir documento"><i class="ti ti-trash fs-16"></i></button>`
+                                  ? `<button type="button" class="btn btn-sm btn-icon btn-terciario text-danger" data-remover="${d.indice}" title="Excluir documento" aria-label="Excluir documento"><i class="ti ti-trash fs-16"></i></button>`
                                   : ""
                           }`
                         : ""
@@ -328,7 +338,7 @@ function render() {
             <div class="ilhas">
                 <div class="ilha">
                 <div class="card-header align-items-start p-4">
-                    <div class="avatar-xxl me-3"><span class="avatar-title text-bg-light rounded fs-2 fw-semibold">${esc(ppa.primeiroAno)}</span></div>
+                    <div class="avatar-xxl me-3"><span class="avatar-title text-bg-light rounded"><i class="ti ti-calendar-event fs-1"></i></span></div>
                     <div>
                         <div class="d-flex align-items-center flex-wrap column-gap-2 mb-1">
                             <h3 class="mb-0 fs-xl">${esc(ppa.nome)}</h3>
@@ -344,19 +354,21 @@ function render() {
                             <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Adicionar</button>
                             <ul class="dropdown-menu dropdown-menu-end">
                                 ${[
-                                    ["central-programas", "Programa", "ti-stack-2"],
                                     ["central-eixo", "Eixo", "ti-layout-grid"],
                                     ["central-objetivo", "Objetivo estratégico", "ti-target"],
-                                    ["central-causa", "Causa", "ti-git-branch"],
-                                    ["central-indicador", "Indicador", "ti-chart-line"],
                                     ["central-problema", "Problema", "ti-alert-triangle"],
+                                    ["central-causa", "Causa", "ti-git-branch"],
+                                    ["central-programas", "Programa", "ti-stack-2"],
+                                    ["central-indicador", "Indicador", "ti-chart-line"],
                                 ]
                                     .map(([pasta, nome, icone]) => `<li><a class="dropdown-item" href="${url(`${pasta}/criar.html`)}"><i class="ti ${icone} me-2"></i>${nome}</a></li>`)
                                     .join("")}
+                                ${gerenciaDocumentos ? '<li><button type="button" class="dropdown-item" data-adicionar-documento><i class="ti ti-file-text me-2"></i>Documento</button></li>' : ""}
                             </ul>
                         </div>`
                         }
-                        ${leitura ? "" : `<a href="${url(`central-ppa/editar.html?id=${encodeURIComponent(ppa.id)}`)}" class="btn btn-terciario"><i class="ti ti-pencil me-1"></i>Editar</a>`}
+                        ${leitura ? "" : `<button type="button" class="btn btn-terciario" data-situacao-ppa="${esc(ppa.id)}"><i class="ti ti-arrows-exchange me-1"></i>Alterar situação</button>`}
+                        ${leitura || !situacaoPpa(ppa.situacao).editavel ? "" : `<a href="${url(`central-ppa/editar.html?id=${encodeURIComponent(ppa.id)}`)}" class="btn btn-terciario"><i class="ti ti-pencil me-1"></i>Editar</a>`}
                     </div>
                 </div>
                 <div class="card-body px-4">
@@ -369,20 +381,20 @@ function render() {
                             <span>${descricaoAberta ? "Ver menos" : "Ver mais"}</span> <i class="ti ti-chevron-${descricaoAberta ? "up" : "down"}"></i>
                         </button>
                     </div>
-                    <div class="row mb-4 g-3" id="numeros-plano" role="tablist" aria-label="O que o plano tem">
+                    <div class="row mb-4 g-3" id="numeros-plano" aria-label="O que o plano tem">
                         ${[
-                            ["ti-stack-2", programas.length, "Programas", "t-programas", "primary"],
                             ["ti-layout-grid", eixos.length, "Eixos estratégicos", "t-eixos", "secondary"],
                             ["ti-target", objetivos.length, "Objetivos estratégicos", "t-objetivos", "purple"],
-                            ["ti-git-branch", causas.length, "Causas", "t-causas", "warning"],
-                            ["ti-chart-line", indicadores.length, "Indicadores", "t-indicadores", "info"],
                             ["ti-alert-triangle", problemas.length, "Problemas", "t-problemas", "danger"],
+                            ["ti-git-branch", causas.length, "Causas", "t-causas", "warning"],
+                            ["ti-stack-2", programas.length, "Programas", "t-programas", "primary"],
+                            ["ti-chart-line", indicadores.length, "Indicadores", "t-indicadores", "info"],
                         ]
                             .map(
                                 ([icone, n, rotuloN, aba, tom]) => `
                         <div class="col-6 col-md-4 col-xl-2">
                             <!-- Cartão de estatística tracejado do Inspinia (widgets.html); o escolhido ganha a cor do tom -->
-                            <div class="card border border-dashed shadow-none rounded-0 mb-0 h-100 numero-plano pe-none"
+                            <div class="card border border-dashed shadow-none rounded-0 mb-0 h-100 numero-plano" role="button" tabindex="0" data-ir-aba="${aba}" title="Ver ${esc(rotuloN)}"
                                style="--np: var(--theme-${tom}); --np-rgb: var(--theme-${tom}-rgb)">
                                 <div class="card-body p-3">
                                     <div class="mb-2 d-flex justify-content-between align-items-center">
@@ -401,12 +413,12 @@ function render() {
                 <div class="card-body p-4 ilha">
                     <ul class="nav nav-tabs nav-bordered mb-3" role="tablist">
                         ${[
-                            ["t-programas", "ti-stack-2", "Programas", programas.length],
                             ["t-eixos", "ti-layout-grid", "Eixos", eixos.length],
                             ["t-objetivos", "ti-target", "Objetivos estratégicos", objetivos.length],
-                            ["t-causas", "ti-git-branch", "Causas", causas.length],
-                            ["t-indicadores", "ti-chart-line", "Indicadores", indicadores.length],
                             ["t-problemas", "ti-alert-triangle", "Problemas", problemas.length],
+                            ["t-causas", "ti-git-branch", "Causas", causas.length],
+                            ["t-programas", "ti-stack-2", "Programas", programas.length],
+                            ["t-indicadores", "ti-chart-line", "Indicadores", indicadores.length],
                             ["t-documentos", "ti-file-text", "Documentos", documentosDoPlano.length],
                         ]
                             .map(([aba, icone, r, n]) => `<li class="nav-item"><a class="nav-link${aba === "t-programas" ? " active" : ""}" data-bs-toggle="tab" href="#${aba}" role="tab"><i class="ti ${icone} fs-lg me-md-1 align-middle"></i><span class="d-none d-md-inline-block align-middle">${r} (${n})</span></a></li>`)
@@ -535,7 +547,7 @@ function render() {
     const LIMITE_ARQUIVO = 1024 * 1024;
     const seletor = document.getElementById("arquivo-documento");
     document.getElementById("add-documento")?.addEventListener("click", () => seletor.click());
-    document.querySelector("[data-adicionar-documento]")?.addEventListener("click", () => seletor.click());
+    document.querySelectorAll("[data-adicionar-documento]").forEach((b) => b.addEventListener("click", () => seletor.click()));
     document.querySelectorAll("[data-baixar]").forEach((b) =>
         b.addEventListener("click", () => {
             const d = (ppa.documentos ?? [])[Number(b.dataset.baixar)];
@@ -708,3 +720,18 @@ function render() {
     });
 }
 
+
+// Os cartões levam à aba correspondente (pedido do cliente, 10/12/2026).
+const irParaAba = (alvo) => {
+    const cartao = alvo.closest?.("[data-ir-aba]");
+    if (!cartao) return false;
+    const aba = document.querySelector(`[data-bs-toggle="tab"][data-bs-target="#${cartao.dataset.irAba}"], [data-bs-toggle="tab"][href="#${cartao.dataset.irAba}"]`);
+    if (!aba) return false;
+    window.bootstrap.Tab.getOrCreateInstance(aba).show();
+    aba.closest(".ilha")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return true;
+};
+document.addEventListener("click", (e) => irParaAba(e.target));
+document.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && irParaAba(e.target)) e.preventDefault();
+});

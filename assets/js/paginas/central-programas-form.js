@@ -175,7 +175,7 @@ export function montarFormularioPrograma({ novo }) {
         <div class="my-4">
             <div class="alert alert-warning py-3 px-3">
                 Este Programa não existe mais.
-                <a href="${voltar}" class="fw-semibold">Voltar para o Cadastro de Programa</a>.
+                <a href="${voltar}" class="fw-semibold">Voltar para o Cadastro de Programas</a>.
             </div>
         </div>`;
         return;
