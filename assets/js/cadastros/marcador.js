@@ -79,7 +79,7 @@ const nomeDaDimensao = (estado, id) => (estado?.dimensoesMarcador ?? []).find((d
 export const ehAdmin = () => ["admin-central", "gestao-central"].includes(perfilAtual());
 
 /** Os perfis para os quais um marcador pode ser aberto. "todos" é o valor de quem não restringe. */
-export const PERFIS_DE_MARCADOR = ["setorial", "gestao-setorial", "admin-central", "gestao-central", "controle"];
+export const PERFIS_DE_MARCADOR = ["setorial", "gestao-setorial", "admin-central", "analista-central", "gestao-central", "controle"];
 
 /** "eu" é o marcador só para quem o criou. */
 const rotuloDoPerfil = (perfil) => (perfil === "eu" ? "Só para mim" : nomeDoPerfil(perfil));
@@ -327,30 +327,15 @@ export function marcadoresParaFiltro(registros, estado) {
 }
 
 /**
- * As opções do filtro de Marcador, agrupadas por dimensão e tipo ("Dimensão social › Saúde e bem-estar"). A busca do campo
- * também acha pelo nome da dimensão e do tipo, não só pelo do marcador.
+ * As opções do filtro de Etiqueta, em árvore: Dimensão > Tipo > Etiqueta ("Dimensão social" > "Saúde e bem-estar" > a etiqueta).
+ * Marcar a dimensão ou o tipo marca todas as etiquetas dentro (o campo `tipo: "arvore"` de `filtros.js` faz isso); o filtro
+ * em si compara só os ids das etiquetas. A busca da lista também acha pelo nome da dimensão e do tipo.
  */
 export function opcoesDeMarcadorParaFiltro(registros, estado) {
-    const marcadores = marcadoresParaFiltro(registros, estado);
     const cmp = (a, b) => a.localeCompare(b, "pt-BR");
-    const unicos = (pares) => [...new Map(pares).entries()].sort((a, b) => cmp(a[1], b[1]));
-
-    // Escolher uma dimensão ou um tipo seleciona de uma vez todos os marcadores dela (`expande`; o filtro faz a troca).
-    const dosGrupo = (campo, valor) => marcadores.filter((m) => m[campo] === valor).map((m) => m.id);
-    const dimensoes = unicos(marcadores.filter((m) => m.dimensao).map((m) => [m.dimensao, nomeDaDimensao(estado, m.dimensao)]));
-    const tipos = unicos(marcadores.filter((m) => m.tipo).map((m) => [m.tipo, m.tipo]));
-    const todos = [
-        ...dimensoes.map(([id, rotulo]) => ({ valor: `dimensao:${id}`, rotulo, grupo: "Por grupo", busca: "dimensão", expande: dosGrupo("dimensao", id) })),
-        ...tipos.map(([nome, rotulo]) => ({ valor: `tipo:${nome}`, rotulo, grupo: "Por dimensão", busca: "tipo", expande: dosGrupo("tipo", nome) })),
-    ];
-
-    const individuais = marcadores
-        .map((m) => {
-            const dimensao = nomeDaDimensao(estado, m.dimensao);
-            return { valor: m.id, rotulo: m.nome, grupo: [dimensao, m.tipo].filter(Boolean).join(" › ") || "Sem classificação", busca: `${dimensao} ${m.tipo ?? ""}` };
-        })
-        .sort((a, b) => cmp(a.grupo, b.grupo) || cmp(a.rotulo, b.rotulo));
-    return [...todos, ...individuais];
+    return marcadoresParaFiltro(registros, estado)
+        .map((m) => ({ valor: m.id, rotulo: m.nome, grupo: nomeDaDimensao(estado, m.dimensao) || "Sem classificação", subgrupo: m.tipo ?? "" }))
+        .sort((a, b) => cmp(a.grupo, b.grupo) || cmp(a.subgrupo, b.subgrupo) || cmp(a.rotulo, b.rotulo));
 }
 
 /**

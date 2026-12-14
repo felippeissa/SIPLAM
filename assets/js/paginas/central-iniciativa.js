@@ -23,10 +23,11 @@ import {
 } from "../dados/regras.js";
 import { acoesDaEntrega } from "../dados/financeiro.js";
 import { historicoDaIniciativa } from "../historico-iniciativa.js";
-import { montarShell, barraTitulo, somenteLeitura } from "../shell.js";
+import { montarShell, barraTitulo, somenteLeitura, botaoVoltar } from "../shell.js";
 import { chip, statusChip, esc, secao, menuDeAcoes } from "../ui.js";
 import { avisar } from "../toast.js";
 import { pedirJustificativa } from "../justificar.js";
+import { confirmarAcao } from "../confirmar.js";
 import { listaPendencias, chipsPendencias } from "../ui-financeiro.js";
 
 const { estado } = montarShell();
@@ -265,7 +266,7 @@ function render() {
                     <span>atualizada em ${esc(ini.atualizadoEm)}</span>
                 </div>
             </div>
-            <div class="d-flex flex-wrap gap-16 align-items-center">${acoesCabecalho}${menuDeAcoes(acoesDaFicha(ini))}${
+            <div class="d-flex flex-wrap gap-16 align-items-center">${acoesCabecalho}${botaoVoltar("central-iniciativas.html")}${menuDeAcoes(acoesDaFicha(ini))}${
                 // GESIS 5.4: terciário < secundário < primário, da esquerda para a direita. O Salvar fica fora do menu,
                 // à vista e por último: guarda a avaliação em andamento para continuar depois.
                 avaliavel(ini) ? `<button type="button" class="btn btn-primary" id="salvar-rascunho">Salvar</button>` : ""
@@ -389,9 +390,14 @@ document.addEventListener("click", (e) => {
     }
 
     if (e.target.closest("#inativar") && !somenteLeitura() && ini.status !== "inativa") {
-        inativarIniciativa(ini.id);
-        render();
-        return avisar("Iniciativa inativada.");
+        // Inativar pede confirmação; "Cancelar" só fecha a janela.
+        confirmarAcao({ titulo: "Inativar iniciativa?", texto: ini.nome, confirmar: "Inativar", cancelar: "Cancelar" }).then((sim) => {
+            if (!sim) return;
+            inativarIniciativa(ini.id);
+            render();
+            avisar("Iniciativa inativada.");
+        });
+        return;
     }
     if (e.target.closest("#reativar") && !somenteLeitura() && ini.status === "inativa") {
         reativarIniciativa(ini.id);

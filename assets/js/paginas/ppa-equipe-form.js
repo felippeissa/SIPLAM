@@ -4,7 +4,7 @@
  * Sem `membro` na URL é um membro novo: a pessoa se busca pelo nome e a função
  * se escolhe numa lista. Com `membro`, a pessoa fica fixa e só a função muda.
  */
-import { montarShell, barraTitulo, somenteLeitura, url } from "../shell.js";
+import { montarShell, barraTitulo, somenteLeitura, botaoVoltar, url } from "../shell.js";
 import { esc } from "../ui.js";
 import { avisar, avisarDepois } from "../toast.js";
 import { confirmarExclusao, confirmarSalvarEdicao } from "../confirmar.js";
@@ -36,7 +36,7 @@ function montar() {
     const detalhe = (u) => `${(u.perfis ?? []).map(nomeDoPerfil).join(", ") || "Sem perfil"}${u.orgao ? ` · ${u.orgao}` : ""}`;
 
     const acoes = leitura
-        ? `<a href="${voltar}" class="btn btn-primary">Voltar</a>`
+        ? botaoVoltar(voltar, { primario: true })
         : `${novo ? "" : '<button type="button" class="btn btn-danger" id="excluir">Excluir</button>'}
            <a href="${voltar}" class="btn btn-outline-primary" data-cancelar="${novo ? "cadastro" : "edicao"}">Cancelar</a>
            <button type="button" class="btn btn-primary" id="salvar">Salvar</button>`;

@@ -33,7 +33,7 @@ import {
     vinculosDe,
     descreverVinculos,
 } from "../dados/store.js";
-import { montarShell, barraTitulo, somenteLeitura, perfilAtual, url } from "../shell.js";
+import { montarShell, barraTitulo, somenteLeitura, botaoVoltar, perfilAtual, url } from "../shell.js";
 import { esc, chip } from "../ui.js";
 import { confirmarExclusao, confirmarSalvarEdicao } from "../confirmar.js";
 import { avisar, avisarDepois } from "../toast.js";
@@ -126,7 +126,7 @@ export function montarFormularioPpa({ novo }) {
                         <div class="d-flex gap-2 align-items-center">
             ${
                 doPerfil || fechado || soVer
-                    ? `<a href="${voltar}" class="btn btn-primary">Voltar</a>`
+                    ? botaoVoltar(voltar, { primario: true })
                     : `
             ${
                 novo || leitura

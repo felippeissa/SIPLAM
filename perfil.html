@@ -162,6 +162,7 @@
                     Acesso.gravar("siplam.ppaSelecionado", select.value);
                     Acesso.gravar(Acesso.CHAVES.lembrarPerfil, "sim");
                     Acesso.gravar("siplam.perfilSessao", a.sp.value);
+                    window.sessionStorage.setItem("siplam.perfilAba", a.sp.value);
                     if (a.so.value) {
                         var bruto = JSON.parse(localStorage.getItem("siplam.estado.v1") || "{}");
                         bruto.orgaoAtual = a.so.value;

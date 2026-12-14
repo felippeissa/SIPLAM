@@ -12,7 +12,7 @@
  * reprovar, os botões de decisão somem.
  */
 import { situacaoUsuario } from "../dados/store.js";
-import { montarShell, barraTitulo, somenteLeitura, url } from "../shell.js";
+import { montarShell, barraTitulo, somenteLeitura, botaoVoltar, url } from "../shell.js";
 import { esc, chip } from "../ui.js";
 import { abrirAprovacao, abrirReprovacao, nomeDoPerfil, tamanhoLegivel } from "../usuarios-decisao.js";
 
@@ -62,13 +62,12 @@ function render() {
     const podeReprovar = pendente;
 
     // Ações no topo do cartão, como nos demais formulários e telas de visualização.
+    // O Voltar mora no rodapé; é o botão primário quando não há mais nada a fazer na tela.
+    const podeEditar = !leitura && !pendente && u.situacao !== "reprovado";
+    const unica = !podeEditar && !podeReprovar && !podeAprovar;
     const acoes = `
         ${(() => {
-            const podeEditar = !leitura && !pendente && u.situacao !== "reprovado";
-            // Voltar é a única ação quando não há mais nada a fazer na tela: aí é o botão primário.
-            const unica = !podeEditar && !podeReprovar && !podeAprovar;
-            return `<a href="${voltar}" class="btn ${unica ? "btn-primary" : "btn-outline-primary"}">Voltar</a>` +
-                (podeEditar ? `<a href="${url(`central-usuarios/editar.html?id=${encodeURIComponent(u.id)}`)}" class="btn btn-outline-primary">Editar</a>` : "");
+            return botaoVoltar(voltar, { primario: unica }) + (podeEditar ? `<a href="${url(`central-usuarios/editar.html?id=${encodeURIComponent(u.id)}`)}" class="btn btn-outline-primary">Editar</a>` : "");
         })()}
         ${podeReprovar ? '<button type="button" class="btn btn-outline-danger" id="reprovar">Reprovar</button>' : ""}
         ${podeAprovar ? '<button type="button" class="btn btn-primary" id="aprovar">Aprovar</button>' : ""}

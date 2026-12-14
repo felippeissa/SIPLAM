@@ -74,3 +74,82 @@ os dois botões do padrão deixa toda confirmação do sistema com o mesmo forma
 Não é a confirmação simples do GESIS 3.3: é uma janela em que se escreve a justificativa, e o botão final é o próprio
 ato de recusar o acesso. Exemplo: em Gestão → Usuários, clicar em Reprovar abre a janela, a pessoa explica o motivo e
 confirma no botão vermelho.
+
+## 14/12/2026 — Perfil por aba, com a sigla no endereço
+
+**Problema:** o perfil morava só no `localStorage`, compartilhado entre as abas. Trocar de perfil numa aba mudava as
+outras, e quem estava no perfil central caía em telas de outro perfil ao navegar.
+
+**Adotado:** cada aba tem o seu perfil, e o endereço mostra a sigla como primeiro item da busca, sem rótulo:
+`central-usuarios.html?ADC`, `central-usuarios/editar.html?CON&id=us-2`. Siglas: PLS, AGS, ADC, ANC, AGC, CON.
+
+- Vale a sigla do endereço; sem ela, o perfil da aba; sem ele, o último perfil usado (só para abas novas).
+- Os links internos levam a sigla adiante, para abrir em outra aba sem perder o perfil.
+- Trocar de perfil no menu do usuário muda só a aba atual.
+
+**Por que não `ADC/Usuarios/Criar`:** o protótipo é estático (GitHub Pages) e não reescreve caminhos; trocar a estrutura
+de pastas por perfil quebraria os caminhos de imagens e scripts. Com um servidor, a forma por caminho entra sem refazer
+a lógica.
+
+## Caixas de seleção com contraste (14/12/2026)
+
+Pedido do cliente: a caixa de seleção da tabela quase não aparecia. O contorno padrão do Inspinia é quase da cor do
+fundo. Em `assets/css/siplam.css`, `.form-check-input` desmarcada ganha contorno de cerca de **4:1** contra o fundo
+(mínimo de 3:1 do WCAG 1.4.11), e marcada ou indeterminada segue na cor principal. Vale para todas as caixas e
+botões de escolha do sistema, não só para a lista de Etiquetas.
+
+## Botão "Voltar" em toda tela de visualização (14/12/2026)
+
+Pedido do cliente (Izael, 14/12): ao detalhar a Iniciativa faltava um botão para voltar à tela anterior. Virou padrão
+para **toda tela de visualização e toda ficha**: botão "Voltar" **no topo, à direita**, no grupo de botões da tela — o
+cabeçalho do cartão nos formulários, o cabeçalho da ficha nas fichas — **antes dos demais**: secundário (contorno) à
+esquerda, primário à direita (GESIS 5.4). Quando for a única ação da tela, é o botão primário. O lugar é o mesmo em
+todas as páginas; **não vai para o rodapé** (decidido com o usuário em 14/12, depois de testar um rodapé).
+
+O botão leva à tela de onde a pessoa veio (lista, programa, painel); se a tela foi aberta direto pelo endereço, sem tela
+anterior do sistema, leva à lista do cadastro.
+
+Como usar: `botaoVoltar("lista.html", { primario })`, em `assets/js/shell.js`, dentro do grupo de botões da tela. Em
+"Novo" e "Editar" não há Voltar: o botão da tela é o "Cancelar".
+
+Telas com o padrão: fichas de Iniciativa (setorial e central), Entrega (setorial e central) e Programa; visualizar
+usuário, PPA, membro da equipe, Programa e Iniciativa (cadastros) e todos os cadastros gerais (Eixo, Objetivo, Problema,
+Causa, Indicador, Etiqueta, Grupo, Dimensão).
+
+## Trilha da Iniciativa: depende de por onde se chegou (14/12/2026)
+
+Pedido do cliente (Izael, 14/12) e decisão do usuário: **Iniciativas > Nova** e **Iniciativas > Editar** (ou
+**Visualizar**, quando a ficha está bloqueada). "Iniciativas" é link para a lista. O Cancelar de "Nova Iniciativa",
+depois da confirmação, volta para a lista de Iniciativas.
+
+Quem chega **pelos Programas** (a lista de Programas ou a ficha do Programa) tem outra trilha: **Programas > Programa >
+Iniciativa**. O link dessas telas leva `&de=programa`, que a ficha lê para escolher a trilha. Sem esse parâmetro (lista de
+Iniciativas, busca, notificações, e-mail), vale Iniciativas > Editar.
+
+Vale para a ficha do órgão (`iniciativa.html`). A ficha de análise da Central e a da Entrega seguem como estavam.
+
+Complemento (14/12/2026): o botão **"Nova Iniciativa" da ficha do Programa** abre a tela de criar **já com aquele Programa
+escolhido** (`iniciativa/criar.html?programa=<id>`). Nesse caminho a trilha é **Programas > Programa > Nova** e o
+Cancelar, depois da confirmação, volta para a ficha do Programa. Pela lista de Iniciativas continua Iniciativas > Nova.
+
+## Visualizar e Editar não são a mesma tela (14/12/2026)
+
+O olho e a caneta das listas de **Iniciativas** e **Entregas** (visão do órgão) abriam a mesma ficha. Agora o olho abre com
+`ver=1`: a ficha fica **só para consulta**, com os campos travados, e um botão **Editar**
+(quando a situação e o perfil permitem) que leva à mesma ficha para edição. A caneta abre direto para edição. A trilha da
+Iniciativa mostra Iniciativas > Visualizar ou > Editar. Na visão da Central o olho segue abrindo a ficha de análise.
+
+## Filtro de Etiqueta: lista em árvore com caixas de seleção (14/12/2026)
+
+**Pedido do cliente (Izael, 14/12):** ao escolher no filtro de Etiqueta um nível hierárquico superior (uma Dimensão, um
+Tipo) com muitos registros, todas as etiquetas dele eram selecionadas uma a uma e o campo se desfigurava (a "Dimensão de
+governança" tem 45).
+
+**Descartado:** a opção "(todas)" no nome do nível, que ainda deixava a escolha misturada com as etiquetas avulsas.
+
+**Adotado:** o filtro vira uma lista em árvore com caixas — Dimensão > Tipo > Etiqueta. Marcar o pai marca todos os
+filhos; marcar só alguns deixa o pai em estado parcial. O campo mostra só "N selecionadas" (ou o nome, se for uma), então
+continua de uma linha. Dentro da lista há busca própria (por etiqueta, tipo ou dimensão; os grupos com resultado abrem
+sozinhos), "Limpar seleção" e a contagem "N de M". O botão Limpar do filtro também zera a árvore. A lista tem sombra e
+uma animação curta de abertura (respeita "reduzir movimento"). Vale em Programas, Iniciativas e Cadastro de Programas.
+Em `assets/js/filtros.js` (`tipo: "arvore"`) e `assets/js/cadastros/marcador.js`.

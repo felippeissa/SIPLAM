@@ -28,7 +28,7 @@
  */
 import { addPrograma, updPrograma, updIniciativa, ppaCorrente } from "../dados/store.js";
 import { DISPONIBILIZACAO_LABEL } from "../dados/regras.js";
-import { montarShell, barraTitulo, somenteLeitura, url } from "../shell.js";
+import { montarShell, barraTitulo, somenteLeitura, botaoVoltar, url } from "../shell.js";
 import { catalogo } from "../catalogo.js";
 import { campoDeIcone, ligarCampoDeIcone, lerIcone } from "../icone-programa.js";
 import { campoDeMarcadores,ligarCampoDeMarcadores, lerCampoDeMarcadores, marcadoresVisiveis } from "../cadastros/marcador.js";
@@ -394,7 +394,7 @@ export function montarFormularioPrograma({ novo }) {
                         <div class="d-flex gap-2 align-items-center">
             ${
                 leitura
-                    ? `<a href="${voltar}" class="btn btn-primary">Voltar</a>`
+                    ? botaoVoltar(voltar, { primario: true })
                     : `<a href="${voltar}" class="btn btn-outline-primary" data-cancelar="${novo ? "cadastro" : "edicao"}">Cancelar</a>
                        <button type="button" class="btn btn-primary" id="salvar">Salvar</button>`
             }</div>

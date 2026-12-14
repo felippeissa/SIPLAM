@@ -6,6 +6,7 @@
  *
  * Os big numbers do alto são a contagem por status da Iniciativa.
  */
+import { confirmarAcao } from "../confirmar.js";
 import { noPlano, ppaCorrente, updIniciativa, iniciarAnalise, reavaliarIniciativa, inativarIniciativa, reativarIniciativa } from "../dados/store.js";
 import {
     STATUS_CURTO,
@@ -76,6 +77,7 @@ export function montarListaDeIniciativas({ visao }) {
                 // Os que a pessoa pode usar e os que já estão postos nas Iniciativas: o selo que ela vê ela também filtra.
                 id: "marcador",
                 rotulo: "Etiqueta",
+                tipo: "arvore",
                 opcoes: () => opcoesDeMarcadorParaFiltro(iniciativasDoPlano(), estado),
                 valorDe: (i) => i.marcadorIds ?? [],
             },
@@ -191,7 +193,8 @@ export function montarListaDeIniciativas({ visao }) {
         const acao = (vale, icone, rotulo, extra, motivo) => (vale ? { icone, rotulo, ...extra } : { icone, rotulo, bloqueada: `${rotulo}: ${motivo}` });
         const semPerfil = "o seu perfil só consulta";
         const dados = (nome) => ({ dados: `data-${nome}="${esc(i.id)}"` });
-        const ver = { icone: "ti-eye", rotulo: "Visualizar", link: ficha };
+        // Na visão do órgão o olho abre a ficha só para consulta (`ver=1`); a caneta abre para edição.
+        const ver = { icone: "ti-eye", rotulo: "Visualizar", link: central ? ficha : `${ficha}&ver=1` };
         const marcar = acao(!leitura, "ti-tag-plus", "Adicionar etiquetas", dados("marcar"), semPerfil);
 
         if (!central) {
@@ -322,11 +325,22 @@ export function montarListaDeIniciativas({ visao }) {
         const reativando = b.hasAttribute("data-reativar");
         const ini = estado.iniciativas.find((x) => x.id === (reativando ? b.dataset.reativar : b.dataset.inativar));
         if (!ini) return;
-        if (reativando) reativarIniciativa(ini.id);
-        else inativarIniciativa(ini.id);
-        repintarCorpo();
-        document.getElementById("faixa").innerHTML = faixa();
-        avisar(reativando ? "Iniciativa reativada." : "Iniciativa inativada.");
+        const concluir = () => {
+            repintarCorpo();
+            document.getElementById("faixa").innerHTML = faixa();
+            avisar(reativando ? "Iniciativa reativada." : "Iniciativa inativada.");
+        };
+        if (reativando) {
+            reativarIniciativa(ini.id);
+            concluir();
+            return;
+        }
+        // Inativar pede confirmação; "Cancelar" só fecha a janela.
+        confirmarAcao({ titulo: "Inativar iniciativa?", texto: ini.nome, confirmar: "Inativar", cancelar: "Cancelar" }).then((sim) => {
+            if (!sim) return;
+            inativarIniciativa(ini.id);
+            concluir();
+        });
     });
 
     // Reavaliar (Central, Iniciativa validada): pede o motivo, que fica no histórico, e devolve a Iniciativa à revisão.

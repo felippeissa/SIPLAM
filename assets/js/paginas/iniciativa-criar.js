@@ -22,10 +22,12 @@ import { limparAoDigitar } from "../validacao.js";
 import { ligarCampoDeMarcadores, lerCampoDeMarcadores } from "../cadastros/marcador.js";
 
 const { estado } = montarShell();
-const voltar = url("programas.html");
-
-// O Programa de onde se veio, quando se veio de um.
+// O Programa de onde se veio, quando se veio de um (o botão "Nova Iniciativa" da ficha do Programa).
 const doEndereco = new URLSearchParams(location.search).get("programa") ?? "";
+const programaDeOrigem = estado.programas.find((p) => p.id === doEndereco);
+
+// Cancelar volta para onde se começou: o Programa, se veio dele; senão a lista de Iniciativas.
+const voltar = programaDeOrigem ? url(`programa.html?id=${encodeURIComponent(programaDeOrigem.id)}`) : url("iniciativas.html");
 
 const rascunho = {
     nome: "",
@@ -39,7 +41,7 @@ const rascunho = {
 
 function render() {
     document.getElementById("conteudo").innerHTML = `
-    ${barraTitulo("Nova Iniciativa", ["Nova"])}
+    ${barraTitulo("Nova Iniciativa", programaDeOrigem ? [{ rotulo: `${programaDeOrigem.codigo} — ${programaDeOrigem.nome}`, href: `programa.html?id=${programaDeOrigem.id}` }, "Nova"] : ["Nova"])}
 
     <div class="row">
         <div class="col-12">

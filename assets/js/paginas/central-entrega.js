@@ -10,7 +10,7 @@ import { TERRITORIO_LABEL, COMPORTAMENTOS, moedaCurta, recursosDaEntrega, projet
 import { acoesDaEntrega } from "../dados/financeiro.js";
 import { categoriaDaEntrega } from "../dados/categorias-entrega.js";
 import { historicoDaEntrega } from "../historico-iniciativa.js";
-import { montarShell, barraTitulo, somenteLeitura } from "../shell.js";
+import { montarShell, barraTitulo, somenteLeitura, botaoVoltar } from "../shell.js";
 import { chip, statusChip, esc, secao, menuDeAcoes } from "../ui.js";
 import { avisar } from "../toast.js";
 import { pedirJustificativa } from "../justificar.js";
@@ -144,7 +144,7 @@ function render() {
                     <span>analista: ${esc(e.analista ?? "não atribuído")}</span>
                 </div>
             </div>
-            <div class="d-flex flex-wrap gap-16 align-items-center">${menuDeAcoes(acoesDaFicha(e))}${avaliavel(e) ? `<button type="button" class="btn btn-primary" id="salvar-rascunho">Salvar</button>` : ""}</div>
+            <div class="d-flex flex-wrap gap-16 align-items-center">${botaoVoltar("central-entregas.html")}${menuDeAcoes(acoesDaFicha(e))}${avaliavel(e) ? `<button type="button" class="btn btn-primary" id="salvar-rascunho">Salvar</button>` : ""}</div>
         </div>
     </div>
     <div class="row g-3">
