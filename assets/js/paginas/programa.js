@@ -8,7 +8,7 @@
  */
 import { obterEstado } from "../dados/store.js";
 import { iniciativasDoOrgao, entregasDaIniciativa, APTIDAO_LABEL, DISPONIBILIZACAO_LABEL } from "../dados/regras.js";
-import { montarShell, barraTitulo, visaoAtual, somenteLeitura } from "../shell.js";
+import { montarShell, barraTitulo, visaoAtual, somenteLeitura, botaoVoltar } from "../shell.js";
 import { seloDoIcone } from "../icone-programa.js";
 import { chip, statusChip, esc, secao } from "../ui.js";
 
@@ -71,7 +71,7 @@ if (!p) {
             </div>
             <!-- GESIS 5.4: o secundário à esquerda, o primário à direita. Editar é só da Área Central. -->
             <div class="d-flex flex-wrap gap-16 align-items-center">
-                <a href="${voltarPara}" class="btn btn-outline-primary">Voltar</a>
+                ${botaoVoltar(voltarPara)}
                 ${central && !somenteLeitura() ? `<a href="central-programas/editar.html?id=${encodeURIComponent(p.id)}" class="btn btn-primary">Editar</a>` : ""}
             </div>
         </div>
@@ -152,7 +152,7 @@ if (!p) {
                               (i) => `
                     <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
                         <span>
-                            <a href="${central ? "central-iniciativa" : "iniciativa"}.html?id=${i.id}">${esc(i.nome)}</a>
+                            <a href="${central ? "central-iniciativa" : "iniciativa"}.html?id=${i.id}${central ? "" : "&de=programa"}">${esc(i.nome)}</a>
                             ${central ? `<span class="fs-12 text-muted d-block">${esc(i.orgao)}</span>` : ""}
                         </span>
                         <span class="d-flex gap-2 align-items-center">
@@ -162,7 +162,7 @@ if (!p) {
                     </li>`
                           )
                           .join("")}</ul>`,
-                central ? "" : `<a href="programas.html" class="btn btn-sm btn-outline-primary">Nova Iniciativa</a>`
+                central ? "" : `<a href="iniciativa/criar.html?programa=${encodeURIComponent(p.id)}" class="btn btn-sm btn-outline-primary">Nova Iniciativa</a>`
             )}
         </div>
     </div>`;

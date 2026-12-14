@@ -19,6 +19,7 @@ export const PERFIS = [
     { id: "setorial", nome: "Planejamento setorial", visao: "setorial" },
     { id: "gestao-setorial", nome: "Alta gestão setorial", visao: "setorial" },
     { id: "admin-central", nome: "Administrador central", visao: "central" },
+    { id: "analista-central", nome: "Analista central", visao: "central" },
     { id: "gestao-central", nome: "Alta gestão central", visao: "central" },
     { id: "controle", nome: "Consulta", visao: "central" },
 ];

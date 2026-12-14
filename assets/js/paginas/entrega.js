@@ -30,7 +30,7 @@ import {
 } from "../dados/regras.js";
 import { acoesDoOrgao, acoesDaEntrega, linhasDaEntrega, totalDaAcao } from "../dados/financeiro.js";
 import { catalogo } from "../catalogo.js";
-import { montarShell, barraTitulo, somenteLeitura } from "../shell.js";
+import { montarShell, barraTitulo, somenteLeitura, botaoVoltar } from "../shell.js";
 import { chip, statusChip, esc, secao, faixaIndicadores, menuDeAcoes } from "../ui.js";
 import { historicoDaEntrega } from "../historico-iniciativa.js";
 import { quadroFinanceiro, listaPendencias, chipsPendencias } from "../ui-financeiro.js";
@@ -172,7 +172,10 @@ function render() {
     const ini = estado.iniciativas.find((i) => i.id === e.iniciativaId);
     const programa = estado.programas.find((p) => p.id === ini?.programaId);
     // O fluxo é da própria Entrega: edita enquanto está em preenchimento ou devolvida.
-    const editavel = podeEditar(e.status ?? "em_preenchimento") && !somenteLeitura();
+    // `ver=1` (o olho da lista) abre a ficha só para consulta: Visualizar e Editar deixam de ser a mesma tela.
+    const soVer = new URLSearchParams(location.search).has("ver");
+    const podeEditarAgora = podeEditar(e.status ?? "em_preenchimento") && !somenteLeitura();
+    const editavel = podeEditarAgora && !soVer;
     const dis = editavel ? "" : " disabled";
     const pendencias = pendenciasEntrega(estado, e);
     const resumo = resumoPendencias(pendencias);
@@ -211,11 +214,12 @@ function render() {
                     <span>·</span>
                     ${chip(sit.texto, sit.tom)}
                     ${e.analista ? `<span>·</span><span>analista: ${esc(e.analista)}</span>` : ""}
-                    ${editavel ? "" : `<span>edição bloqueada — Entrega ${esc((STATUS_CURTO[e.status] ?? "").toLowerCase())}</span>`}
+                    ${editavel ? "" : soVer && podeEditarAgora ? "" : `<span>edição bloqueada — Entrega ${esc((STATUS_CURTO[e.status] ?? "").toLowerCase())}</span>`}
                     <span id="aviso-salvo" class="${haAlteracao() ? "" : "d-none"}">${chip("alterações não salvas", "alerta")}</span>
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-16 align-items-center">
+                ${botaoVoltar("entregas.html")}
                 ${
                     editavel
                         ? `${menuDeAcoes([
@@ -229,7 +233,9 @@ function render() {
                           ])}
                 <button type="button" class="btn btn-outline-primary" id="cancelar-edicao">Cancelar</button>
                 <button type="button" class="btn btn-primary" id="salvar-edicao">Salvar</button>`
-                        : `<a href="iniciativa.html?id=${ini?.id}" class="btn btn-primary">Voltar à Iniciativa</a>`
+                        : `<a href="iniciativa.html?id=${ini?.id}" class="btn ${soVer && podeEditarAgora ? "btn-outline-primary" : "btn-primary"}">Voltar à Iniciativa</a>${
+                              soVer && podeEditarAgora ? `<a href="entrega.html?id=${encodeURIComponent(e.id)}" class="btn btn-primary">Editar</a>` : ""
+                          }`
                 }
             </div>
         </div>

@@ -18,7 +18,7 @@
  * discordarem sobre o que o cadastro tem.
  */
 import { obterEstado, addItem, updItem, removeItem, vinculosDe, descreverVinculos } from "./dados/store.js";
-import { montarShell, barraTitulo, somenteLeitura, url } from "./shell.js";
+import { montarShell, barraTitulo, somenteLeitura, botaoVoltar, url } from "./shell.js";
 import { esc } from "./ui.js";
 import { confirmarExclusao, confirmarSalvarEdicao } from "./confirmar.js";
 import { avisar, avisarDepois } from "./toast.js";
@@ -162,9 +162,7 @@ export function montarFormulario(cfg) {
 
     function acoes() {
         if (leitura) {
-            return podeEditarAqui
-                ? `<a href="${voltar}" class="btn btn-outline-primary">Voltar</a><a href="?id=${encodeURIComponent(id)}" class="btn btn-primary">Editar</a>`
-                : `<a href="${voltar}" class="btn btn-primary">Voltar</a>`;
+            return botaoVoltar(voltar, { primario: !podeEditarAqui }) + (podeEditarAqui ? `<a href="?id=${encodeURIComponent(id)}" class="btn btn-primary">Editar</a>` : "");
         }
         const excluir =
             novo || !cfg.podeExcluir

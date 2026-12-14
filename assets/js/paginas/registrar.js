@@ -49,6 +49,7 @@ const PERFIS = [
     { id: "setorial", nome: "Planejamento setorial" },
     { id: "gestao-setorial", nome: "Alta gestão setorial" },
     { id: "admin-central", nome: "Administrador central" },
+    { id: "analista-central", nome: "Analista central" },
     { id: "gestao-central", nome: "Alta gestão central" },
     { id: "controle", nome: "Consulta" },
 ];

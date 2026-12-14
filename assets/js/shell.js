@@ -11,6 +11,7 @@
  *
  * Substitui `src/components/ppa/shell.tsx` do protótipo.
  */
+import { perfilDaAba, definirPerfil, comPerfil } from "./perfil-sessao.js";
 import { obterEstado, ppaCorrente, situacaoPpa, selecionarPpa } from "./dados/store.js";
 import { cartaoPlano } from "./cartao-plano.js";
 import { esc } from "./ui.js";
@@ -77,8 +78,8 @@ const MENU_CENTRAL = [
                 grupo: "Marcadores",
                 icone: "ti-tags",
                 itens: [
-                    { href: "central-grupo.html", rotulo: "Grupos", icone: "ti-category" },
-                    { href: "central-dimensao.html", rotulo: "Dimensão", icone: "ti-category-2" },
+                    { href: "central-grupo.html", rotulo: "Grupos", icone: "ti-folders" },
+                    { href: "central-dimensao.html", rotulo: "Dimensão", icone: "ti-ruler-measure" },
                     { href: "central-marcador.html", rotulo: "Etiquetas", icone: "ti-tag" },
                 ],
             },
@@ -144,6 +145,14 @@ const PERFIL = {
         construcao: false,
         descricao: "Analisa, valida e administra os Programas",
     },
+    "analista-central": {
+        selecionavel: LIBERADO,
+        nome: "Analista central",
+        visao: "central",
+        leitura: false,
+        construcao: true,
+        descricao: "Analisa e consolida as contribuições dos órgãos",
+    },
     "gestao-setorial": {
         selecionavel: LIBERADO,
         nome: "Alta gestão setorial",
@@ -206,11 +215,7 @@ export function visaoAtual() {
 
 /** Perfil escolhido no acesso. */
 function perfilDaSessao() {
-    try {
-        return localStorage.getItem("siplam.perfilSessao") || localStorage.getItem("siplam.perfil");
-    } catch (e) {
-        return null;
-    }
+    return perfilDaAba();
 }
 
 /**
@@ -428,7 +433,7 @@ function topbar(estado, visao) {
 
             <div class="topbar-item">
                 <button class="topbar-link" type="button" id="abrir-atena" title="Atena — apoio contextual" aria-label="Atena">
-                    <i class="ti ti-message-chatbot topbar-link-icon"></i>
+                    <i class="ti ti-robot topbar-link-icon"></i>
                     <span class="badge text-bg-warning badge-circle topbar-badge d-none" id="conta-atena">0</span>
                 </button>
             </div>
@@ -483,7 +488,7 @@ function menuDoPerfil(visao) {
     // A gestão de usuários é do Administrador central (RF3). A Alta gestão central
     // faz o mais que ele faz — cadastros, análise —, mas não administra acessos:
     // em Gestão ela fica com os Marcadores, que são de todos.
-    if (perfilDaSessao() === "gestao-central") {
+    if (["gestao-central", "analista-central"].includes(perfilDaSessao())) {
         const semUsuarios = (itens) => itens.filter((i) => i.href !== "central-usuarios.html");
         return menu.map((item) => {
             if (item.secao === "Gestão") return { ...item, itens: semUsuarios(item.itens) };
@@ -522,7 +527,7 @@ function modulo(item, atual) {
                             .map(
                                 (tela) => `
                         <li class="side-nav-item">
-                            <a href="${url(tela.href)}" class="side-nav-link${tela.href === atual ? " active" : ""}">
+                            <a href="${url(tela.href)}" title="${tela.rotulo}" class="side-nav-link${tela.href === atual ? " active" : ""}">
                                 <span class="menu-icon"><i class="ti ${tela.icone}"></i></span>
                                 <span class="menu-text">${tela.rotulo}</span>
                             </a>
@@ -560,7 +565,7 @@ function secaoDoMenu(item, atual) {
     const aberto = item.itens.some(contem);
     const link = (tela) => `
                         <li class="side-nav-item">
-                            <a href="${url(tela.href)}" class="side-nav-link${tela.href === atual ? " active" : ""}">
+                            <a href="${url(tela.href)}" title="${tela.rotulo}" class="side-nav-link${tela.href === atual ? " active" : ""}">
                                 <span class="menu-icon"><i class="ti ${tela.icone}"></i></span>
                                 <span class="menu-text">${tela.rotulo}</span>
                             </a>
@@ -725,12 +730,9 @@ function instalarTrocaDePerfil() {
         botao.addEventListener("click", () => {
             const id = botao.dataset.perfil;
             if (botao.disabled || id === atual) return;
-            try {
-                localStorage.setItem("siplam.perfilSessao", id);
-            } catch (erro) {
-                console.warn("SIPLAM: não foi possível guardar o perfil.", erro);
-            }
-            window.location.href = telaInicialDoPerfil(id);
+            // O perfil é desta aba e aparece no endereço; as outras abas não mudam.
+            definirPerfil(id);
+            window.location.href = comPerfil(telaInicialDoPerfil(id), id);
         });
     });
 }
@@ -842,6 +844,16 @@ export function trilha(elos = []) {
               : [{ rotulo: "Planejamento" }]
           : [{ rotulo: "Programas", href: "programas.html" }];
 
+    // A Iniciativa pertence à lista de Iniciativas: "Nova" e a ficha abertas por ela têm a trilha Iniciativas > Nova (ou
+    // Editar), sem passar pelo Programa. Aberta pelos Programas (`de=programa`), a ficha mantém a trilha do Programa.
+    if (arquivo === "iniciativa.html") {
+        if (location.pathname.endsWith("/criar.html")) {
+            // Pelo botão do Programa, a trilha segue a dele: Programas > Programa > Nova.
+            if (!new URLSearchParams(location.search).get("programa")) caminho.splice(0, caminho.length, { rotulo: "Iniciativas", href: "iniciativas.html" });
+        }
+        else if (new URLSearchParams(location.search).get("de") !== "programa") caminho.splice(0, caminho.length);
+    }
+
     const doMenu = telaDoMenu?.rotulo;
     const proprio = TRILHAS[arquivo]?.rotulo;
 
@@ -879,6 +891,25 @@ export function trilha(elos = []) {
  * margem própria — o tema já cuida do espaçamento, e acrescentar margem abre um
  * vão entre ela e o cabeçalho.
  */
+/**
+ * Padrão das telas de visualização e das fichas: o botão "Voltar" fica no TOPO, à direita, no grupo de botões da tela
+ * (no cabeçalho do cartão ou da ficha), antes dos demais: secundário à esquerda, primário à direita (GESIS 5.4).
+ * Leva à tela de onde a pessoa veio (lista, programa, painel); aberta direto pelo endereço, sem tela anterior do
+ * sistema, vai para `listagem`. É secundário (contorno); passe `{ primario: true }` quando for a única ação da tela.
+ */
+export function botaoVoltar(listagem, { primario = false } = {}) {
+    const classe = primario ? "btn-primary" : "btn-outline-primary";
+    return `<button type="button" class="btn ${classe}" data-voltar-pagina="${listagem}">Voltar</button>`;
+}
+
+document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-voltar-pagina]");
+    if (!b) return;
+    const veioDoSistema = document.referrer && new URL(document.referrer).origin === window.location.origin && window.history.length > 1;
+    if (veioDoSistema) window.history.back();
+    else window.location.href = b.dataset.voltarPagina;
+});
+
 export function barraTitulo(titulo, elos = []) {
     return `
 <div class="page-title-head d-flex align-items-center">

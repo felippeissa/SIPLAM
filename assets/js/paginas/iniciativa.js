@@ -24,7 +24,7 @@ import {
 } from "../dados/regras.js";
 import { ANOS } from "../dados/seed.js";
 import { historicoDaIniciativa } from "../historico-iniciativa.js";
-import { montarShell, barraTitulo, somenteLeitura, url } from "../shell.js";
+import { montarShell, barraTitulo, somenteLeitura, url, botaoVoltar } from "../shell.js";
 import { confirmarExclusao, confirmarAcao, confirmarSalvarEdicao } from "../confirmar.js";
 import { avisar } from "../toast.js";
 import { chip, statusChip, esc, secao, menuDeAcoes } from "../ui.js";
@@ -95,18 +95,26 @@ function render() {
     const pendencias = pendenciasIniciativa(estado, ini);
     const resumo = resumoPendencias(pendencias);
     // Alta gestão e controle acompanham sem operar.
-    const editavel = podeEditar(ini.status) && !somenteLeitura();
+    // `ver=1` (o olho da lista) abre a ficha só para consulta, mesmo quando ela poderia ser editada: Visualizar e Editar
+    // deixam de ser a mesma tela. A caneta da lista, ou o botão Editar da própria ficha, abre para edição.
+    const soVer = new URLSearchParams(location.search).has("ver");
+    const podeEditarAgora = podeEditar(ini.status) && !somenteLeitura();
+    const editavel = podeEditarAgora && !soVer;
     // Devolvida: só se edita o que a Central reprovou; o que foi aprovado fica travado.
     const reprovados = Object.entries(ini.avaliacao ?? {}).filter(([, a]) => a.decisao === "reprovado").map(([c]) => c);
     const liberados = ini.status === "devolvida" && reprovados.length ? new Set(reprovados) : null;
     const dis = editavel ? "" : " disabled";
 
 
+    // A trilha segue o caminho de quem chegou: pela lista de Iniciativas é Iniciativas > Editar (ou Visualizar); pelos
+    // Programas (`de=programa`) é Programas > Programa > Iniciativa.
+    const veioDoPrograma = new URLSearchParams(location.search).get("de") === "programa";
+    const trilhaDaFicha = veioDoPrograma
+        ? [{ rotulo: programa ? `${programa.codigo} — ${programa.nome}` : "Programa", href: `programa.html?id=${ini.programaId}` }, { rotulo: ini.nome }]
+        : [{ rotulo: "Iniciativas", href: "iniciativas.html" }, editavel ? "Editar" : "Visualizar"];
+
     document.getElementById("conteudo").innerHTML = `
-    ${barraTitulo(esc(ini.nome), [
-        { rotulo: programa ? `${programa.codigo} — ${programa.nome}` : "Programa", href: `programa.html?id=${ini.programaId}` },
-        { rotulo: ini.nome },
-    ])}
+    ${barraTitulo(esc(ini.nome), trilhaDaFicha)}
     <div class="ilha p-3 mb-2">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div>
@@ -121,9 +129,12 @@ function render() {
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-16 align-items-center">
+                ${botaoVoltar("iniciativas.html")}
                 ${menuDeAcoes(acoesDaFicha(ini, editavel, resumo))}
                 ${editavel ? `<button type="button" class="btn btn-primary" id="salvar-edicao">Salvar</button>` : ""}
-                ${editavel ? "" : `<span class="fs-12 text-muted align-self-center">${esc(STATUS_LABEL[ini.status])} — edição bloqueada</span>`}
+                ${editavel ? "" : soVer && podeEditarAgora
+                    ? `<a href="${url(`iniciativa.html?id=${encodeURIComponent(ini.id)}${veioDoPrograma ? "&de=programa" : ""}`)}" class="btn btn-primary">Editar</a>`
+                    : `<span class="fs-12 text-muted align-self-center">${esc(STATUS_LABEL[ini.status])} — edição bloqueada</span>`}
             </div>
         </div>
     </div>

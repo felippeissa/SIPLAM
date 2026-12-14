@@ -6,6 +6,7 @@
  */
 import { montarShell, emConstrucao } from "../shell.js";
 import { esc } from "../ui.js";
+import { perfilDaAba } from "../perfil-sessao.js";
 
 const { estado, visao } = montarShell();
 const construcao = emConstrucao();
@@ -13,6 +14,7 @@ const construcao = emConstrucao();
 const PERFIL = {
     setorial: "Planejamento setorial",
     "admin-central": "Administrador central",
+    "analista-central": "Analista central",
     "gestao-setorial": "Alta gestão setorial",
     "gestao-central": "Alta gestão central",
     controle: "Consulta",
@@ -21,7 +23,7 @@ const PERFIL = {
 let perfilId = null;
 let usuario = null;
 try {
-    perfilId = localStorage.getItem("siplam.perfilSessao");
+    perfilId = perfilDaAba();
     usuario = localStorage.getItem("siplam.usuario");
 } catch (e) {
     /* navegador sem armazenamento */

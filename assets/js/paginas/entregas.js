@@ -191,7 +191,7 @@ function render() {
                                 !central && podeEditar(l.entrega.status ?? "em_preenchimento") && !somenteLeitura()
                                     ? { icone: "ti-pencil", rotulo: "Editar", link: fichaDe(l.entrega) }
                                     : { icone: "ti-pencil", rotulo: "Editar", bloqueada: "Editar: indisponível para o seu perfil ou nesta situação" },
-                                { icone: "ti-eye", rotulo: "Visualizar", link: fichaDe(l.entrega) },
+                                { icone: "ti-eye", rotulo: "Visualizar", link: central ? fichaDe(l.entrega) : `${fichaDe(l.entrega)}&ver=1` },
                             ],
                             l.entrega.nome
                         )}</td>

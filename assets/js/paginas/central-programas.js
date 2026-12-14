@@ -69,6 +69,7 @@ const filtros = criarFiltros({
             // Os que a pessoa pode usar e os que já estão postos nos Programas: o selo que ela vê ela também filtra.
             id: "marcador",
             rotulo: "Etiqueta",
+            tipo: "arvore",
             opcoes: () => opcoesDeMarcadorParaFiltro(programasDoPlano(), estado),
             valorDe: (p) => p.marcadorIds ?? [],
         },

@@ -100,6 +100,7 @@ const filtros = criarFiltros({
         {
             id: "marcador",
             rotulo: "Etiqueta",
+            tipo: "arvore",
             opcoes: () => opcoesDeMarcadorParaFiltro(linhasBase().map((l) => l.programa), estado),
             valorDe: (l) => l.programa.marcadorIds ?? [],
         },
@@ -159,13 +160,13 @@ function linhaPrograma(l) {
                         const r = resumoPendencias(pendenciasIniciativa(estado, i));
                         const fin = financeiroProgramaOrgao(estado, p.id, orgao);
                         return `<tr>
-                    <td><a href="iniciativa.html?id=${i.id}">${esc(i.nome)}</a></td>
+                    <td><a href="iniciativa.html?id=${i.id}&de=programa">${esc(i.nome)}</a></td>
                     <td>${statusChip(i.status)}</td>
                     <td class="num">${entregasDaIniciativa(estado, i.id).length}</td>
                     <td>${chipsPendencias(r)}</td>
                     <td class="num">${moedaCurta(fin.previsto)}</td>
                     <td>
-                        <a href="iniciativa.html?id=${i.id}" class="btn btn-sm btn-icon btn-terciario" title="Visualizar" aria-label="Visualizar ${esc(i.nome)}"><i class="ti ti-eye fs-16"></i></a>
+                        <a href="iniciativa.html?id=${i.id}&de=programa" class="btn btn-sm btn-icon btn-terciario" title="Visualizar" aria-label="Visualizar ${esc(i.nome)}"><i class="ti ti-eye fs-16"></i></a>
                         ${somenteLeitura() ? "" : `<button class="btn btn-sm btn-icon btn-terciario text-danger" data-excluir="${i.id}" title="Excluir" aria-label="Excluir ${esc(i.nome)}"><i class="ti ti-trash fs-16"></i></button>`}
                     </td>
                 </tr>`;

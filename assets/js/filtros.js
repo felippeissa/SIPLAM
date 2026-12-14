@@ -80,7 +80,7 @@ export function criarFiltros(cfg) {
 
     // As opções saem dos próprios registros: opção que não filtra nada não
     // aparece. Calculadas uma vez, porque a barra não se redesenha.
-    const opcoes = new Map(campos.filter((c) => tipoDe(c) === "multi").map((c) => [c.id, c.opcoes()]));
+    const opcoes = new Map(campos.filter((c) => ["multi", "arvore"].includes(tipoDe(c))).map((c) => [c.id, c.opcoes()]));
 
     const ativo = () => !!termoValendo.trim() || campos.some((c) => valendo.get(c.id).size > 0);
 
@@ -113,6 +113,59 @@ export function criarFiltros(cfg) {
                         <i class="ti ti-search app-search-icon text-muted"></i>
                     </div>
                 </div>`;
+    /**
+     * Campo em árvore (`tipo: "arvore"`): uma lista com caixas de seleção, em níveis — `grupo` > `subgrupo` > a opção.
+     * Marcar o grupo ou o subgrupo marca tudo o que há dentro dele; o campo mostra só um resumo ("3 selecionadas"), de uma
+     * linha, e a lista tem uma busca própria. Quem filtra recebe os valores das opções, como num campo múltiplo.
+     */
+    const arvoreHtml = (c, lista) => {
+        const grupos = new Map();
+        for (const o of lista) {
+            const g = o.grupo || "Sem classificação";
+            const sub = o.subgrupo || "";
+            if (!grupos.has(g)) grupos.set(g, new Map());
+            const subs = grupos.get(g);
+            subs.set(sub, [...(subs.get(sub) ?? []), o]);
+        }
+        const caixa = (valor, texto, ids, extra = "") =>
+            `<label class="arv-linha form-check mb-0"><input type="checkbox" class="form-check-input" ${ids ? `data-ids="${esc(ids.join("|"))}"` : `data-valor="${esc(valor)}"`} /><span class="form-check-label ${extra}">${esc(texto)}</span></label>`;
+        const folha = (o) => `<div class="arv-folha" data-busca="${esc(normal(`${o.rotulo} ${o.subgrupo ?? ""} ${o.grupo ?? ""}`))}">${caixa(o.valor, o.rotulo)}</div>`;
+        const no = (texto, ids, filhos, nivel) =>
+            `<div class="arv-no arv-nivel-${nivel}">
+                <div class="arv-cab"><button type="button" class="arv-seta btn btn-sm btn-icon btn-terciario" aria-label="Abrir ou fechar ${esc(texto)}" aria-expanded="false"><i class="ti ti-chevron-right"></i></button>${caixa("", texto, ids, "fw-medium")}<span class="arv-qtd text-muted fs-12 ms-auto">${ids.length}</span></div>
+                <div class="arv-filhos d-none">${filhos}</div>
+            </div>`;
+        const corpo = [...grupos]
+            .map(([g, subs]) => {
+                const idsG = [...subs.values()].flat().map((o) => o.valor);
+                const filhos = [...subs]
+                    .map(([sub, os]) => (sub ? no(sub, os.map((o) => o.valor), os.map(folha).join(""), 2) : os.map(folha).join("")))
+                    .join("");
+                return no(g, idsG, filhos, 1);
+            })
+            .join("");
+        return `
+                <div class="filtro-campo">
+                    ${rotulo(`filtro-${c.id}`, c.rotulo)}
+                    <div class="app-search dropdown filtro-arvore" data-arvore="${esc(c.id)}">
+                        <button type="button" class="form-control text-start filtro-arvore-botao" id="filtro-${esc(c.id)}" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Filtrar por ${esc(c.rotulo)}">
+                            <span class="arv-resumo text-muted" data-vazio="${dica(c.rotulo, "Selecione")}">${dica(c.rotulo, "Selecione")}</span>
+                            <i class="ti ti-chevron-down arv-caret text-muted"></i>
+                        </button>
+                        <i class="ti ${esc(icone(c))} app-search-icon text-muted"></i>
+                        <div class="dropdown-menu filtro-arvore-menu p-2">
+                            <input type="search" class="form-control form-control-sm mb-2" data-arvore-busca placeholder="Buscar ${esc(c.rotulo.toLocaleLowerCase("pt-BR"))}" aria-label="Buscar ${esc(c.rotulo.toLocaleLowerCase("pt-BR"))}" />
+                            <div class="arv-lista">${corpo || '<p class="text-muted fs-13 mb-0 p-2">Nada a escolher</p>'}</div>
+                            <p class="arv-vazio text-muted fs-13 mb-0 p-2 d-none">Nada encontrado</p>
+                            <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                                <span class="fs-12 text-muted arv-contagem"></span>
+                                <button type="button" class="btn btn-sm btn-terciario" data-arvore-limpar>Limpar seleção</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+    };
+
     const campoHtml = (c) => {
                         if (tipoDe(c) === "texto") {
                             return `
@@ -141,6 +194,8 @@ export function criarFiltros(cfg) {
                     </div>
                 </div>`;
                         }
+
+                        if (tipoDe(c) === "arvore") return arvoreHtml(c, opcoes.get(c.id) ?? []);
 
                         // O filtro declarado aparece sempre, mesmo sem opções ainda: a tela não muda de forma conforme os dados.
                         const lista = opcoes.get(c.id);
@@ -222,9 +277,7 @@ export function criarFiltros(cfg) {
             for (const c of campos.filter((c) => tipoDe(c) === "multi")) {
                 const campo = barra.querySelector(`#filtro-${c.id}`);
                 if (!campo) continue;
-                escolhas.set(
-                    c.id,
-                    new Choices(campo, {
+                const escolha = new Choices(campo, {
                         removeItemButton: true,
                         shouldSort: false,
                         searchEnabled: true,
@@ -234,24 +287,85 @@ export function criarFiltros(cfg) {
                         noResultsText: "Nada encontrado",
                         noChoicesText: "Nada a escolher",
                         itemSelectText: "",
-                    })
-                );
+                    });
+                escolhas.set(c.id, escolha);
             }
         }
 
-        // Opção com `expande` (uma dimensão, um tipo) não fica escolhida: troca-se pelos valores que ela reúne.
-        for (const [id, escolha] of escolhas) {
-            barra.querySelector(`#filtro-${id}`).addEventListener("addItem", (e) => {
-                const props = e.detail.customProperties;
-                const valores = typeof props === "string" ? JSON.parse(props || "{}").expande : props?.expande;
-                if (!valores?.length) return;
-                escolha.removeActiveItemsByValue(e.detail.value);
-                escolha.setChoiceByValue(valores);
+        // Campos em árvore: o que está marcado mora aqui; a lista só mostra.
+        const arvores = new Map();
+        for (const c of campos.filter((c) => tipoDe(c) === "arvore")) {
+            const raiz = barra.querySelector(`[data-arvore="${c.id}"]`);
+            if (!raiz) continue;
+            const marcados = new Set();
+            const nomes = new Map((opcoes.get(c.id) ?? []).map((o) => [o.valor, o.rotulo]));
+            const caixas = [...raiz.querySelectorAll('input[type="checkbox"]')];
+
+            // Cada caixa de grupo reflete o que há dentro: marcada se tudo, parcial se algo.
+            const sincronizar = () => {
+                for (const cx of caixas) {
+                    if (cx.dataset.ids) {
+                        const ids = cx.dataset.ids.split("|");
+                        const n = ids.filter((i) => marcados.has(i)).length;
+                        cx.checked = n === ids.length && n > 0;
+                        cx.indeterminate = n > 0 && n < ids.length;
+                    } else cx.checked = marcados.has(cx.dataset.valor);
+                }
+                const resumo = raiz.querySelector(".arv-resumo");
+                resumo.classList.toggle("text-muted", marcados.size === 0);
+                resumo.textContent = marcados.size === 0 ? resumo.dataset.vazio : marcados.size === 1 ? nomes.get([...marcados][0]) ?? "1 selecionada" : `${marcados.size} selecionadas`;
+                raiz.querySelector(".arv-contagem").textContent = marcados.size ? `${marcados.size} de ${nomes.size}` : "";
+            };
+
+            raiz.addEventListener("change", (e) => {
+                const cx = e.target.closest('input[type="checkbox"]');
+                if (!cx) return;
+                const ids = cx.dataset.ids ? cx.dataset.ids.split("|") : [cx.dataset.valor];
+                for (const i of ids) cx.checked ? marcados.add(i) : marcados.delete(i);
+                sincronizar();
             });
+            raiz.addEventListener("click", (e) => {
+                const seta = e.target.closest(".arv-seta");
+                if (seta) {
+                    const filhos = seta.closest(".arv-no").querySelector(":scope > .arv-filhos");
+                    const abrir = filhos.classList.toggle("d-none") === false;
+                    seta.setAttribute("aria-expanded", String(abrir));
+                    seta.querySelector("i").className = `ti ${abrir ? "ti-chevron-down" : "ti-chevron-right"}`;
+                    return;
+                }
+                if (e.target.closest("[data-arvore-limpar]")) {
+                    marcados.clear();
+                    sincronizar();
+                }
+            });
+            // A busca mostra só o que combina (com o nome do grupo e do subgrupo) e abre os grupos onde há resultado.
+            raiz.querySelector("[data-arvore-busca]").addEventListener("input", (e) => {
+                const termo = normal(e.target.value.trim());
+                let algum = false;
+                for (const f of raiz.querySelectorAll(".arv-folha")) {
+                    const vale = !termo || f.dataset.busca.includes(termo);
+                    f.classList.toggle("d-none", !vale);
+                    if (vale) algum = true;
+                }
+                for (const n of [...raiz.querySelectorAll(".arv-no")].reverse()) {
+                    const tem = !!n.querySelector(".arv-folha:not(.d-none)");
+                    n.classList.toggle("d-none", !tem);
+                    if (termo && tem) {
+                        n.querySelector(":scope > .arv-filhos").classList.remove("d-none");
+                        const seta = n.querySelector(":scope > .arv-cab .arv-seta");
+                        seta.setAttribute("aria-expanded", "true");
+                        seta.querySelector("i").className = "ti ti-chevron-down";
+                    }
+                }
+                raiz.querySelector(".arv-vazio").classList.toggle("d-none", algum);
+            });
+            arvores.set(c.id, { marcados, sincronizar });
+            sincronizar();
         }
 
         const lerCampo = (c) => {
             const campo = barra.querySelector(`#filtro-${c.id}`);
+            if (tipoDe(c) === "arvore") return new Set(arvores.get(c.id)?.marcados ?? []);
             if (tipoDe(c) === "multi") return new Set([...(campo?.selectedOptions ?? [])].map((o) => o.value));
             // Texto e booleano guardam um valor só; vazio quer dizer "sem filtro".
             const v = (campo?.value ?? "").trim();
@@ -286,6 +400,11 @@ export function criarFiltros(cfg) {
                 for (const c of campos) {
                     const campo = barra.querySelector(`#filtro-${c.id}`);
                     if (!campo) continue;
+                    if (tipoDe(c) === "arvore") {
+                        arvores.get(c.id)?.marcados.clear();
+                        arvores.get(c.id)?.sincronizar();
+                        continue;
+                    }
                     const escolha = escolhas.get(c.id);
                     if (escolha) escolha.removeActiveItems();
                     else if (tipoDe(c) === "multi") for (const o of campo.options ?? []) o.selected = false;

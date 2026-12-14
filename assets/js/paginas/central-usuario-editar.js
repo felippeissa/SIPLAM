@@ -15,7 +15,7 @@
  * decisão sobre a solicitação mora em `ver.html`, com a ficha inteira à vista.
  */
 import { situacaoUsuario, updItem } from "../dados/store.js";
-import { montarShell, barraTitulo, somenteLeitura, url } from "../shell.js";
+import { montarShell, barraTitulo, somenteLeitura, botaoVoltar, url } from "../shell.js";
 import { esc } from "../ui.js";
 import { avisar, avisarDepois } from "../toast.js";
 import { confirmarSalvarEdicao } from "../confirmar.js";
@@ -76,7 +76,7 @@ function render() {
 
     // Ações no topo do cartão, como nos demais formulários.
     const acoes = `
-        ${editavel ? `<a href="${voltar}" class="btn btn-outline-primary" data-cancelar="edicao">Cancelar</a>` : `<a href="${voltar}" class="btn btn-primary">Voltar</a>`}
+        ${editavel ? `<a href="${voltar}" class="btn btn-outline-primary" data-cancelar="edicao">Cancelar</a>` : botaoVoltar(voltar, { primario: true })}
         ${editavel ? '<button type="button" class="btn btn-primary" id="salvar">Salvar</button>' : ""}
     `;
 

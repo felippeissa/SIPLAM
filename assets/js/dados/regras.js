@@ -289,9 +289,10 @@ function prioridadePrograma(state, programaId, orgao) {
   return 4;
 }
 function buscaGlobal(state, termo, orgao) {
-  const q = termo.trim().toLowerCase();
+  const semAcento = (t) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const q = semAcento(termo.trim());
   if (q.length < 2) return [];
-  const bate = (...campos) => campos.some((c) => (c ?? "").toLowerCase().includes(q));
+  const bate = (...campos) => campos.some((c) => semAcento(c).includes(q));
   const out = [];
   for (const p of state.programas) {
     if (bate(p.nome, p.codigo))

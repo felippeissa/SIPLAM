@@ -54,6 +54,16 @@
             descricao: "Analisa, valida e administra os Programas",
         },
         {
+            // Provisório (14/12/2026): o perfil existe na matriz (ANC), mas o que ele faz de diferente do Administrador
+            // central ainda depende do requisito. Sem tela própria: cai na home "em construção".
+            id: "analista-central",
+            nome: "Analista central",
+            visao: "central",
+            inicio: null,
+            leitura: false,
+            descricao: "Analisa e consolida as contribuições dos órgãos",
+        },
+        {
             id: "gestao-setorial",
             nome: "Alta gestão setorial",
             visao: "setorial",
@@ -175,7 +185,7 @@
 
     /** Perfil escolhido nesta sessão. */
     function perfilAtual() {
-        return ler("siplam.perfilSessao") || ler(CHAVES.perfil);
+        return window.sessionStorage.getItem("siplam.perfilAba") || ler("siplam.perfilSessao") || ler(CHAVES.perfil);
     }
 
     window.Acesso = {

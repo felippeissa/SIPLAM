@@ -8,6 +8,7 @@
  * Quem altera o estado deve fazê-lo pelas funções daqui — elas cuidam de
  * registrar evento, tocar a data de atualização e gravar.
  */
+import { perfilDaAba } from "../perfil-sessao.js";
 import { repovoarDados, repovoarIniciativas } from "./repovoamento.js";
 import { enriquecerCadastros, garantirPerfilDosMarcadores, garantirClassificacaoDosMarcadores, garantirEntregasDoDot, garantirTramitacaoDasIniciativas, garantirFluxoDasEntregas, garantirIndicadoresPorPlano, garantirCausasEPopulacoesPorPlano } from "./enriquecimento.js";
 import { garantirDimensoes } from "./dimensoes-marcador.js";
@@ -676,6 +677,10 @@ function carregar() {
     repovoarIniciativas(base);
     garantirIndicadoresPorPlano(base);
     garantirCausasEPopulacoesPorPlano(base);
+    // Usuário de exemplo do perfil Analista central (14/12/2026), para entrar no protótipo com ele.
+    if (!(base.usuarios ?? []).some((u) => (u.perfis ?? []).includes("analista-central"))) {
+        base.usuarios.push({ id: "us-analista", nome: "Renata Alves", cpf: "412.386.570-04", email: "renata.alves@exemplo.go", login: "renata.alves", orgao: "", perfis: ["analista-central"], situacao: "aprovado", criadoEm: "14/12/2026", decididoEm: "14/12/2026", decididoPor: "João Peixoto" });
+    }
 
     return base;
 }
@@ -1189,7 +1194,7 @@ function atorAtual() {
     let perfil = "";
     try {
         nome = localStorage.getItem("siplam.usuario");
-        perfil = localStorage.getItem("siplam.perfilSessao") || localStorage.getItem("siplam.perfil") || "";
+        perfil = perfilDaAba() || "";
     } catch (e) {
         /* navegador sem armazenamento */
     }

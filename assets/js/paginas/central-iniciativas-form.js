@@ -22,7 +22,7 @@ import {
     descreverVinculos,
     ppaCorrente,
 } from "../dados/store.js";
-import { montarShell, barraTitulo, somenteLeitura, url } from "../shell.js";
+import { montarShell, barraTitulo, somenteLeitura, botaoVoltar, url } from "../shell.js";
 import { esc, chip } from "../ui.js";
 import { catalogo } from "../catalogo.js";
 import { confirmarExclusao, confirmarSalvarEdicao } from "../confirmar.js";
@@ -166,7 +166,7 @@ export function montarFormularioIniciativa({ novo }) {
     }
 
     function acoes() {
-        if (leitura) return `<a href="${voltar}" class="btn btn-primary">Voltar</a>`;
+        if (leitura) return botaoVoltar(voltar, { primario: true });
         const excluir = novo
             ? ""
             : `<button type="button" class="btn btn-danger" id="excluir"

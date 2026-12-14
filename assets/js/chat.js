@@ -7,6 +7,7 @@
  * Sem servidor nem identidade de usuário: a conversa fica no navegador, e quem escreve aparece
  * pelo perfil com que entrou. Uma conversa por perfil e por pessoa da equipe.
  */
+import { buscaSemPerfil } from "./perfil-sessao.js";
 import { ppaCorrente } from "./dados/store.js";
 import { equipeDoPlano } from "./ppa-equipe-dados.js";
 import { perfilAtual, url } from "./shell.js";
@@ -270,7 +271,7 @@ export function instalarChat(estado) {
         janela.querySelectorAll("[data-trecho]").forEach((b) =>
             b.addEventListener("click", () => {
                 const t = ms[Number(b.dataset.trecho)].trecho;
-                if (t.pagina === pagina() && t.busca === location.search) {
+                if (t.pagina === pagina() && t.busca === buscaSemPerfil()) {
                     if (!destacar(t.seletor)) alert("Esse trecho não está mais nesta tela.");
                 } else {
                     gravarSessao(CHAVE_DESTAQUE, t.seletor);
@@ -369,7 +370,7 @@ export function instalarChat(estado) {
             e.preventDefault();
             e.stopPropagation();
             if (alvo) {
-                pendente = { pagina: pagina(), busca: location.search, titulo: document.title.replace(/\s*\|\s*SIPLAM$/, ""), seletor: seletorDe(alvo), texto: resumo(alvo.innerText || alvo.getAttribute("aria-label") || alvo.getAttribute("placeholder") || "") };
+                pendente = { pagina: pagina(), busca: buscaSemPerfil(), titulo: document.title.replace(/\s*\|\s*SIPLAM$/, ""), seletor: seletorDe(alvo), texto: resumo(alvo.innerText || alvo.getAttribute("aria-label") || alvo.getAttribute("placeholder") || "") };
             }
             terminar();
             if (alvo) pintarConversa();

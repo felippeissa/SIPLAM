@@ -857,3 +857,97 @@ body.carregando #conteudo { visibility: hidden; height: 0; overflow: hidden; }
     background-color: var(--bs-card-bg, var(--theme-card-bg));
     border-radius: var(--bs-card-inner-border-radius) var(--bs-card-inner-border-radius) 0 0;
 }
+
+/* ---------- Caixas e botões de escolha com contraste (14/12/2026) ----------
+   O contorno padrão do template é quase da cor do fundo e a caixa some na tabela. Desmarcada, ganha um contorno de
+   cerca de 4:1 contra o fundo (WCAG 1.4.11, mínimo 3:1); marcada, segue na cor principal. A cor sai da mistura entre
+   o texto e o fundo do tema, então vale também no tema escuro.
+   Espessura: o traço dos ícones Tabler é 2/24 do tamanho — 1,33px nos ícones de 16px das tabelas. Uma borda de CSS só
+   tem pixels inteiros, então ela fica em 1px e um sombreado interno de 0,4px completa o traço (≈1,4px). */
+.form-check-input {
+    --siplam-contorno: color-mix(in srgb, var(--theme-body-color, #2c2d39) 65%, var(--theme-body-bg, #fff));
+    border: 1px solid var(--siplam-contorno);
+    box-shadow: inset 0 0 0 .4px var(--siplam-contorno);
+    /* Tamanho fixo: o do template é 1,25em e muda com a fonte do lugar (o cabeçalho da tabela tem fonte menor que as
+       linhas, e a caixa de "selecionar todos" saía menor que as outras). */
+    width: 16px;
+    height: 16px;
+    margin-top: 0;
+    vertical-align: middle;
+}
+/* O interruptor é mais largo que alto: mantém a largura do template, na altura das caixas. */
+.form-switch .form-check-input {
+    width: 2em;
+    height: 1.25em;
+    margin-top: .125em;
+}
+.form-check-input:focus {
+    box-shadow: inset 0 0 0 .4px var(--siplam-contorno), 0 0 0 .2rem rgba(26, 179, 148, .25);
+}
+.form-check-input:not(:checked):not(:indeterminate):hover {
+    --siplam-contorno: var(--theme-primary, #1ab394);
+}
+.form-check-input:checked, .form-check-input:indeterminate {
+    --siplam-contorno: var(--theme-primary, #1ab394);
+}
+.form-check-input:disabled { opacity: .5; }
+
+/* ---------- Filtro em árvore (Etiqueta) ----------
+   Uma lista com caixas de seleção em níveis — Dimensão > Tipo > Etiqueta. O campo é de uma linha só e mostra um resumo
+   ("3 selecionadas"); a lista abre num menu com busca própria. Marcar o grupo marca tudo dentro dele. */
+.filtro-arvore { position: relative; }
+.filtro-arvore-botao {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    min-height: calc(1.5em + 0.9rem + 2px);
+    padding-inline-start: 40px;
+    cursor: pointer;
+}
+.filtro-arvore-botao .arv-resumo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filtro-arvore-botao .arv-resumo:not(.text-muted) { color: var(--bs-body-color); }
+.filtro-arvore-botao .arv-caret { flex: 0 0 auto; font-size: 14px; }
+.filtro-arvore-menu {
+    width: 100%;
+    min-width: 18rem;
+    /* Sombra em duas camadas: uma curta e firme, que separa a lista da tabela, e uma larga e suave, que a eleva. */
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .12), 0 12px 28px rgba(15, 23, 42, .18);
+    border: 1px solid var(--bs-border-color);
+}
+.filtro-arvore-menu .form-control { padding-inline-start: .5rem; }
+.filtro-arvore-menu .arv-lista { max-height: 18rem; overflow-y: auto; }
+.filtro-arvore-menu .arv-cab { display: flex; align-items: center; gap: .125rem; padding-block: .125rem; }
+.filtro-arvore-menu .arv-seta { width: 1.5rem; height: 1.5rem; flex: 0 0 auto; padding: 0; }
+.filtro-arvore-menu .arv-filhos { margin-inline-start: 1.25rem; }
+.filtro-arvore-menu .arv-folha { padding: .125rem 0 .125rem 1.5rem; }
+.filtro-arvore-menu .arv-linha { display: flex; align-items: center; gap: .5rem; padding-left: 0; cursor: pointer; }
+.filtro-arvore-menu .arv-linha .form-check-input { float: none; margin: 0; flex: 0 0 auto; }
+.filtro-arvore-menu .arv-linha .form-check-label { cursor: pointer; font-size: 13px; }
+
+/* Animação do filtro em árvore: a lista desce e aparece em 160 ms; os grupos abrem com um fade curto. Quem pede menos
+   movimento no sistema operacional não vê nada disso. */
+/* `translate` e `scale` (e não `transform`): o Bootstrap posiciona a lista com um `transform` próprio, e animar o mesmo
+   atributo a fazia pular de lugar. */
+@keyframes arv-abrir {
+    from { opacity: 0; translate: 0 -6px; scale: .98; }
+    to   { opacity: 1; translate: 0 0; scale: 1; }
+}
+@keyframes arv-filhos {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.filtro-arvore-menu.show {
+    transform-origin: top center;
+    animation: arv-abrir .16s ease-out both;
+}
+.filtro-arvore-menu .arv-filhos:not(.d-none) { animation: arv-filhos .14s ease-out; }
+.filtro-arvore-botao .arv-caret { transition: transform .16s ease; }
+.filtro-arvore-botao[aria-expanded="true"] .arv-caret { transform: rotate(180deg); }
+.filtro-arvore-menu .arv-seta i { transition: transform .14s ease; }
+@media (prefers-reduced-motion: reduce) {
+    .filtro-arvore-menu.show,
+    .filtro-arvore-menu .arv-filhos:not(.d-none) { animation: none; }
+    .filtro-arvore-botao .arv-caret,
+    .filtro-arvore-menu .arv-seta i { transition: none; }
+}
