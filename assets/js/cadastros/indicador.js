@@ -312,7 +312,7 @@ export const indicador = {
             </div>
             <div class="mb-2">
                 <label class="form-label" for="f-indicadorVinculado">Indicador vinculado</label>
-                <input type="text" class="form-control" id="f-indicadorVinculado" value="${esc(item.nome ?? "")}" disabled />
+                <input type="text" class="form-control" id="f-indicadorVinculado" value="${esc(item.nome ?? "")}" placeholder="Aguardando salvamento" disabled />
                 <div class="form-text fs-12">Preenchido automaticamente com o nome do indicador.</div>
             </div>
             <div id="metas-tabela">${tabelaDeMetas()}</div>`;

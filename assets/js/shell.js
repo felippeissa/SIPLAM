@@ -433,7 +433,7 @@ function topbar(estado, visao) {
 
             <div class="topbar-item">
                 <button class="topbar-link" type="button" id="abrir-atena" title="Atena — apoio contextual" aria-label="Atena">
-                    <i class="ti ti-message-chatbot topbar-link-icon"></i>
+                    <i class="ti ti-robot topbar-link-icon"></i>
                     <span class="badge text-bg-warning badge-circle topbar-badge d-none" id="conta-atena">0</span>
                 </button>
             </div>
@@ -527,7 +527,7 @@ function modulo(item, atual) {
                             .map(
                                 (tela) => `
                         <li class="side-nav-item">
-                            <a href="${url(tela.href)}" class="side-nav-link${tela.href === atual ? " active" : ""}">
+                            <a href="${url(tela.href)}" title="${tela.rotulo}" class="side-nav-link${tela.href === atual ? " active" : ""}">
                                 <span class="menu-icon"><i class="ti ${tela.icone}"></i></span>
                                 <span class="menu-text">${tela.rotulo}</span>
                             </a>
@@ -565,7 +565,7 @@ function secaoDoMenu(item, atual) {
     const aberto = item.itens.some(contem);
     const link = (tela) => `
                         <li class="side-nav-item">
-                            <a href="${url(tela.href)}" class="side-nav-link${tela.href === atual ? " active" : ""}">
+                            <a href="${url(tela.href)}" title="${tela.rotulo}" class="side-nav-link${tela.href === atual ? " active" : ""}">
                                 <span class="menu-icon"><i class="ti ${tela.icone}"></i></span>
                                 <span class="menu-text">${tela.rotulo}</span>
                             </a>

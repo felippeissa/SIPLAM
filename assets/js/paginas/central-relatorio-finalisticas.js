@@ -215,16 +215,37 @@ function corpo(lista) {
         .join("");
 }
 
+/* Siglas dos órgãos para o eixo do gráfico: o nome inteiro é cortado e vários começam igual ("Secretaria de Estado d…").
+   O nome completo continua na dica. Órgão fora da lista usa as iniciais das palavras principais. */
+const SIGLAS_ORGAO = [
+    ["desenvolvimento social", "SEDS"], ["saúde", "SES"], ["infraestrutura", "SEINFRA"], ["agricultura", "SEAGRO"],
+    ["educação", "SEDUC"], ["meio ambiente", "SEMAD"], ["indústria", "SIC"], ["segurança pública", "SSP"],
+    ["cultura", "SECULT"], ["administração", "SEAD"], ["governadoria", "SGG"], ["controladoria", "CGE"],
+    ["esporte", "SEEL"],
+];
+function siglaDoOrgao(nome) {
+    const n = String(nome).toLocaleLowerCase("pt-BR");
+    const achada = SIGLAS_ORGAO.find(([parte]) => n.includes(parte));
+    if (achada) return achada[1];
+    return nome.split(/\s+/).filter((w) => w.length > 3).map((w) => w[0].toUpperCase()).join("") || nome;
+}
+
 function desenharGraficos(lista) {
     const topo = [...lista].sort((a, b) => b.entregas - a.entregas).slice(0, 10);
 
     grafico("g-entregas-orgao", {
-        chart: { type: "bar", height: Math.max(280, topo.length * 34) },
+        chart: {
+            type: "bar",
+            height: Math.max(280, topo.length * 34),
+            // Só o botão de baixar (PNG, SVG, CSV); o resto da barra de ferramentas não serve a um gráfico de barras.
+            toolbar: { show: true, tools: { download: true, selection: false, zoom: false, zoomin: false, zoomout: false, pan: false, reset: false } },
+        },
         series: [
             { name: "Entregas", data: topo.map((o) => o.entregas) },
             { name: "Iniciativas", data: topo.map((o) => o.iniciativas) },
         ],
-        xaxis: { categories: topo.map((o) => o.orgao) },
+        xaxis: { categories: topo.map((o) => siglaDoOrgao(o.orgao)) },
+        tooltip: { x: { formatter: (_v, { dataPointIndex }) => topo[dataPointIndex].orgao } },
         plotOptions: { bar: { horizontal: true, barHeight: "62%", borderRadius: 3, borderRadiusApplication: "end" } },
         legend: { position: "top", horizontalAlign: "right" },
         colors: [CORES[0], CORES[1]],
