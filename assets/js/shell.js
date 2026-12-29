@@ -28,6 +28,7 @@ import { instalarNotificacoes } from "./notificacoes.js";
 const MENU_SETORIAL = [
     { href: "ppa-detalhe.html", rotulo: "Página inicial", icone: "ti-home" },
     { href: "programas.html", rotulo: "Programas", icone: "ti-stack-2" },
+    { href: "programas-2.html", rotulo: "Programas 2", icone: "ti-stack-2" },
     { href: "iniciativas.html", rotulo: "Iniciativas", icone: "ti-list-check" },
     { href: "entregas.html", rotulo: "Entregas", icone: "ti-box" },
     { href: "indicadores.html", rotulo: "Indicadores", icone: "ti-target" },
@@ -500,6 +501,9 @@ function menuDoPerfil(visao) {
     return menu;
 }
 
+// Os itens do menu levam uma bolinha, e não um ícone: o sistema de destino não permite ícones ali.
+const MARCADOR = '<span class="menu-icon"><span class="menu-ponto"></span></span>';
+
 /**
  * O menu em módulos, no desenho aninhado do Inspinia.
  *
@@ -517,7 +521,7 @@ function modulo(item, atual) {
             return `
             <li class="side-nav-item">
                 <a data-bs-toggle="collapse" href="#${gid}" aria-expanded="${aberto}" aria-controls="${gid}" class="side-nav-link${aberto ? "" : " collapsed"}">
-                    <span class="menu-icon"><i class="ti ${g.icone}"></i></span>
+                    ${MARCADOR}
                     <span class="menu-text">${g.grupo}</span>
                     <span class="menu-arrow"></span>
                 </a>
@@ -528,7 +532,7 @@ function modulo(item, atual) {
                                 (tela) => `
                         <li class="side-nav-item">
                             <a href="${url(tela.href)}" title="${tela.rotulo}" class="side-nav-link${tela.href === atual ? " active" : ""}">
-                                <span class="menu-icon"><i class="ti ${tela.icone}"></i></span>
+                                ${MARCADOR}
                                 <span class="menu-text">${tela.rotulo}</span>
                             </a>
                         </li>`
@@ -543,7 +547,7 @@ function modulo(item, atual) {
     return `
             <li class="side-nav-item">
                 <a data-bs-toggle="collapse" href="#${id}" aria-expanded="true" aria-controls="${id}" class="side-nav-link">
-                    <span class="menu-icon"><i class="ti ${item.icone}"></i></span>
+                    ${MARCADOR}
                     <span class="menu-text">${item.modulo}</span>
                     <span class="menu-arrow"></span>
                 </a>
@@ -566,7 +570,7 @@ function secaoDoMenu(item, atual) {
     const link = (tela) => `
                         <li class="side-nav-item">
                             <a href="${url(tela.href)}" title="${tela.rotulo}" class="side-nav-link${tela.href === atual ? " active" : ""}">
-                                <span class="menu-icon"><i class="ti ${tela.icone}"></i></span>
+                                ${MARCADOR}
                                 <span class="menu-text">${tela.rotulo}</span>
                             </a>
                         </li>`;
@@ -576,7 +580,7 @@ function secaoDoMenu(item, atual) {
         return `
                         <li class="side-nav-item">
                             <a data-bs-toggle="collapse" href="#${gid}" aria-expanded="${dentro}" aria-controls="${gid}" class="side-nav-link${dentro ? "" : " collapsed"}">
-                                <span class="menu-icon"><i class="ti ${g.icone}"></i></span>
+                                ${MARCADOR}
                                 <span class="menu-text">${g.grupo}</span>
                                 <span class="menu-arrow"></span>
                             </a>
@@ -588,7 +592,7 @@ function secaoDoMenu(item, atual) {
     return `
             <li class="side-nav-item">
                 <a data-bs-toggle="collapse" href="#${id}" aria-expanded="${aberto}" aria-controls="${id}" class="side-nav-link${aberto ? "" : " collapsed"}">
-                    <span class="menu-icon"><i class="ti ${item.icone}"></i></span>
+                    ${MARCADOR}
                     <span class="menu-text">${item.secao}</span>
                     <span class="menu-arrow"></span>
                 </a>
@@ -648,7 +652,7 @@ function sidenav(visao) {
             return `
             <li class="side-nav-item">
                 <a href="${url(item.href)}" class="side-nav-link${ativo}">
-                    <span class="menu-icon"><i class="ti ${item.icone}"></i></span>
+                    ${MARCADOR}
                     <span class="menu-text">${item.rotulo}</span>
                 </a>
             </li>`;

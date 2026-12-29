@@ -37,6 +37,8 @@ import { avisar } from "./toast.js";
  * @param {string} cfg.prefixo    prefixo dos ids no HTML, para dois catálogos na mesma tela
  * @param {boolean} [cfg.comoCampo] com `unico`: sem tabela; o próprio campo mostra o escolhido, e digitar busca de
  *                                novo (o Grupo e a Dimensão da etiqueta). Mesma oferta de cadastrar o que falta.
+ * @param {() => {id:string, nome:string}[]} [cfg.fonte] registros que não estão no estado (vêm de outro sistema, ex.: GOMAP);
+ *                                use com `semCriar`, porque não há onde gravar um novo
  */
 export function catalogo(cfg) {
     const { colecao, singular, plural, campos } = cfg;
@@ -60,6 +62,7 @@ export function catalogo(cfg) {
     // Sem isso, um sistema com dois ciclos mostra cada registro duas vezes, e a
     // pessoa escolhe o do plano errado sem ter como perceber.
     const todos = () => {
+        if (cfg.fonte) return cfg.fonte();
         const dados = estado();
         const plano = ppaCorrente(dados);
         return (dados[colecao] ?? []).filter((r) => (!r.ppaId || !plano || r.ppaId === plano.id) && (!cfg.filtro || cfg.filtro(r)));
@@ -84,7 +87,7 @@ export function catalogo(cfg) {
     /** O que casa com o que foi digitado e ainda não foi escolhido. */
     const achados = () =>
         todos()
-            .filter((r) => !escolhidos.includes(r.id) && (!termo || norm(r.nome).includes(norm(termo))))
+            .filter((r) => !escolhidos.includes(r.id) && (!termo || norm(cfg.textoBusca ? cfg.textoBusca(r) : r.nome).includes(norm(termo))))
             .slice(0, 8);
 
     /** Em quantos lugares do sistema este registro é usado. */
@@ -125,8 +128,8 @@ export function catalogo(cfg) {
                         <i class="ti ti-pencil fs-16"></i>
                     </button>`
                     }
-                    <button type="button" class="btn btn-sm btn-icon btn-terciario text-danger" data-${px}-tirar="${id}" title="Desvincular" aria-label="Desvincular">
-                        <i class="ti ti-x fs-16"></i>
+                    <button type="button" class="btn btn-sm btn-icon btn-terciario text-danger" data-${px}-tirar="${id}" title="${cfg.rotuloTirar ?? "Desvincular"}" aria-label="${cfg.rotuloTirar ?? "Desvincular"}">
+                        <i class="ti ${cfg.iconeTirar ?? "ti-x"} fs-16"></i>
                     </button>
                 </td>`}
             </tr>`;

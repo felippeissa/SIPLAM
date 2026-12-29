@@ -66,12 +66,13 @@ const MUNICIPIOS_DAS_OBRAS = ["Goiânia", "Luziânia", "Rio Verde", "Anápolis"]
 const REGIOES_EXEMPLO = ["Metropolitana de Goiânia", "Entorno do DF", "Nordeste Goiano"];
 const vazio = (v) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
 
-export function garantirEntregasCompletas(base) {
-    if (base.entregasCompletas === 1) return;
-    base.entregasCompletas = 1;
+/** Sem `apenas`, roda uma vez sobre todas; com `apenas`, completa só as Entregas passadas. */
+export function garantirEntregasCompletas(base, apenas) {
+    if (!apenas && base.entregasCompletas === 1) return;
+    if (!apenas) base.entregasCompletas = 1;
     base.vinculosAcao ??= [];
 
-    for (const e of base.entregas ?? []) {
+    for (const e of apenas ?? base.entregas ?? []) {
         const ini = (base.iniciativas ?? []).find((i) => i.id === e.iniciativaId);
         const nome = e.nome ?? "";
         const anos = Object.keys(e.metas ?? {});
@@ -140,7 +141,7 @@ export function garantirEntregasCompletas(base) {
         // Orçamento: uma Ação livre do próprio órgão; sem ela (cada Ação serve a uma só Entrega), marcos quando for o caso.
         const temAcao = base.vinculosAcao.some((v) => v.entregaId === e.id);
         if (e.exigeOrcamento !== false && !temAcao) {
-            const livre = ACOES.find((a) => a.orgao === ini?.orgao && !base.vinculosAcao.some((v) => v.acaoId === a.id));
+            const livre = ACOES.find((a) => !a.reservada && a.orgao === ini?.orgao && !base.vinculosAcao.some((v) => v.acaoId === a.id));
             if (livre) base.vinculosAcao.push({ id: `va-ex-${e.id}`, entregaId: e.id, acaoId: livre.id });
             else if (cat.id === "11" || cat.id === "06") e.exigeOrcamento = false;
         }

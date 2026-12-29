@@ -153,7 +153,7 @@ function render() {
             // reprovados, cada um com a justificativa.
             ini.status === "devolvida"
                 ? `<div class="col-12">${secao(
-                      `Pendências <span class="ms-1">${chip("devolvida pela Área Central", "impeditivo")}</span>`,
+                      `Pendências <span class="ms-1">${chip(`devolvida pela ${ini.devolvidaPor ?? "Área Central"}`, "impeditivo")}</span>`,
                       Object.values(ini.avaliacao ?? {}).some((a) => a.decisao === "reprovado")
                           ? `<ul class="list-group list-group-flush">${Object.entries(ini.avaliacao)
                                 .filter(([, a]) => a.decisao === "reprovado")

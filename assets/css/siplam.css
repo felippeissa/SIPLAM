@@ -611,6 +611,16 @@ tr.linha-clicavel {
     font-weight: 600 !important;
 }
 
+/* Bolinha no lugar do ícone. Usa a cor do texto, então acompanha o tema, o hover e a página atual. */
+.sidenav-menu .menu-ponto {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: currentColor;
+    vertical-align: middle;
+}
+
 /* Cartão de plano: uma sombra bem leve ao passar o mouse e no escolhido. Sem
    transição — o protótipo não anima. */
 .card[data-plano]:hover,
@@ -694,6 +704,8 @@ html[data-skin][data-bs-theme="light"][data-menu-color="light"] { --theme-sidena
 .icone-opcao:hover { border-color: var(--theme-primary); color: var(--theme-primary); }
 .icone-opcao.ativo { background: var(--theme-primary); border-color: var(--theme-primary); color: #fff; }
 .icone-programa-grande { width: 3rem; height: 3rem; font-size: 1.6rem; border-radius: .6rem; }
+/* No campo do formulário o selo cabe na linha do texto, para o campo ter a altura dos outros. */
+#f-icone-botao .icone-programa { width: 1.5em; height: 1.5em; font-size: 1em; border-radius: .25rem; }
 
 /* Distância entre ilhas: 8px em todo o sistema — entre cards empilhados e entre colunas. */
 .card { margin-bottom: 8px; }
@@ -951,3 +963,9 @@ body.carregando #conteudo { visibility: hidden; height: 0; overflow: hidden; }
     .filtro-arvore-botao .arv-caret,
     .filtro-arvore-menu .arv-seta i { transition: none; }
 }
+
+/* Campo de busca de cadastro dentro de uma célula: sem rótulo, na altura dos campos pequenos, com a lista fora do corte da tabela. */
+.celula-catalogo .form-label { display: none; }
+.celula-catalogo .mb-3 { margin-bottom: 0 !important; }
+.celula-catalogo .form-control { min-width: 14rem; padding-block: .3rem; font-size: .9rem; min-height: 0; }
+.table-responsive:has(.celula-catalogo .list-group:not(.d-none)) { overflow: visible; }
