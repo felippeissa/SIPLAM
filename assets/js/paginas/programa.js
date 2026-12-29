@@ -17,7 +17,9 @@ const id = new URLSearchParams(location.search).get("id");
 // A ficha serve às duas visões: voltar tem que devolver a pessoa à lista de onde
 // ela veio, não à lista da outra visão.
 const central = visaoAtual() === "central";
-const voltarPara = central ? "central-programas.html" : "programas.html";
+// Vindo da "Programas 2", que conta o Programa inteiro, o órgão vê as Iniciativas de todos os órgãos.
+const daProgramas2 = !central && new URLSearchParams(location.search).get("de") === "programas2";
+const voltarPara = central ? "central-programas.html" : daProgramas2 ? "programas-2.html" : "programas.html";
 const p = estado.programas.find((x) => x.id === id);
 
 if (!p) {
@@ -34,6 +36,13 @@ if (!p) {
         ? estado.iniciativas.filter((i) => i.programaId === p.id)
         : iniciativasDoOrgao(estado, p.id, orgao);
     const causasDoOrgao = new Set(inis.flatMap((i) => i.causas));
+    const listadas = daProgramas2 ? estado.iniciativas.filter((i) => i.programaId === p.id && i.status !== "inativa") : inis;
+    const todos = central || daProgramas2;
+    // O órgão só abre a ficha das próprias Iniciativas; a dos outros aparece sem link.
+    const nomeDaIniciativa = (i) =>
+        !central && i.orgao !== orgao
+            ? `<span>${esc(i.nome)}</span>`
+            : `<a href="${central ? "central-iniciativa" : "iniciativa"}.html?id=${i.id}${central ? "" : "&de=programa"}">${esc(i.nome)}</a>`;
 
     /**
      * Quem enfrenta esta causa. "Seu órgão" só faz sentido para quem é de um
@@ -45,6 +54,31 @@ if (!p) {
         if (orgaos.size === 0) return chip("sem órgão atuando", "alerta");
         if (orgaos.size === 1) return chip(`${esc([...orgaos][0])} atua`, "ok");
         return chip(`${orgaos.size} órgãos atuam`, "ok");
+    }
+
+    // As Iniciativas em tabela, na largura toda. Com vários órgãos, ordenadas por secretaria.
+    function tabelaDeIniciativas() {
+        const ordenadas = [...listadas].sort((a, b) => a.orgao.localeCompare(b.orgao, "pt-BR") || a.nome.localeCompare(b.nome, "pt-BR"));
+        const vazio = todos ? "Nenhum órgão cadastrou Iniciativas neste Programa." : "Seu órgão ainda não cadastrou Iniciativas neste Programa.";
+        return secao(
+            todos ? "Iniciativas neste Programa" : `Iniciativas de ${esc(orgao)} neste Programa`,
+            !ordenadas.length
+                ? `<p class="fs-12 text-muted mb-0">${vazio}</p>`
+                : `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+                <thead><tr>${todos ? '<th style="width:18rem">Secretaria</th>' : ""}<th>Iniciativa</th><th class="num" style="width:6rem">Entregas</th><th style="width:11rem">Situação</th></tr></thead>
+                <tbody>${ordenadas
+                    .map(
+                        (i) => `<tr>
+                    ${todos ? `<td>${esc(i.orgao)}</td>` : ""}
+                    <td>${nomeDaIniciativa(i)}</td>
+                    <td class="num">${entregasDaIniciativa(estado, i.id).length}</td>
+                    <td>${statusChip(i.status)}</td>
+                </tr>`
+                    )
+                    .join("")}</tbody>
+            </table></div>`,
+            central ? "" : `<a href="iniciativa/criar.html?programa=${encodeURIComponent(p.id)}" class="btn btn-sm btn-outline-primary">Nova Iniciativa</a>`
+        );
     }
 
     const lista = (itens, vazio) =>
@@ -138,32 +172,8 @@ if (!p) {
                         .join("")}</tbody>
                 </table></div>`
             )}
-
-            ${secao(
-                central ? "Iniciativas neste Programa" : `Iniciativas de ${esc(orgao)} neste Programa`,
-                inis.length === 0
-                    ? `<p class="fs-12 text-muted mb-0">${
-                          central
-                              ? "Nenhum órgão cadastrou Iniciativas neste Programa."
-                              : "Seu órgão ainda não cadastrou Iniciativas neste Programa."
-                      }</p>`
-                    : `<ul class="list-group list-group-flush">${inis
-                          .map(
-                              (i) => `
-                    <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
-                        <span>
-                            <a href="${central ? "central-iniciativa" : "iniciativa"}.html?id=${i.id}${central ? "" : "&de=programa"}">${esc(i.nome)}</a>
-                            ${central ? `<span class="fs-12 text-muted d-block">${esc(i.orgao)}</span>` : ""}
-                        </span>
-                        <span class="d-flex gap-2 align-items-center">
-                            <span class="fs-12 text-muted">${entregasDaIniciativa(estado, i.id).length} entrega(s)</span>
-                            ${statusChip(i.status)}
-                        </span>
-                    </li>`
-                          )
-                          .join("")}</ul>`,
-                central ? "" : `<a href="iniciativa/criar.html?programa=${encodeURIComponent(p.id)}" class="btn btn-sm btn-outline-primary">Nova Iniciativa</a>`
-            )}
         </div>
-    </div>`;
+    </div>
+
+    ${tabelaDeIniciativas()}`;
 }

@@ -84,6 +84,53 @@ const id = new URLSearchParams(location.search).get("id");
 
 let avisoAcao = null;
 
+/* ---------- projetos do GOMAP: vêm de lá, então aqui só se busca e adiciona ---------- */
+const projetosDoOrgao = () => {
+    const ini = estado.iniciativas.find((x) => x.id === atual()?.iniciativaId);
+    const vinculados = new Set(projetosDaEntrega(estado, id).map((v) => v.id));
+    return PROJETOS.filter((p) => p.orgao === ini?.orgao || vinculados.has(p.id));
+};
+/** O que está gravado, com o que foi adicionado ou excluído e ainda não foi salvo. */
+const projetosEscolhidos = () => {
+    const ids = new Set(projetosDaEntrega(estado, id).map((v) => v.id));
+    for (const p of projetosPendentes) alternar(ids, p);
+    return [...ids];
+};
+
+const catalogoProjetos = catalogo({
+    colecao: "projetosGomap",
+    fonte: projetosDoOrgao,
+    singular: "Projeto",
+    plural: "Projetos",
+    artigo: "o",
+    prefixo: "proj",
+    semCriar: true,
+    rotuloTirar: "Excluir",
+    iconeTirar: "ti-trash",
+    campos: [],
+    textoBusca: (p) => `${p.codigo} ${p.nome}`,
+    detalhe: (p) => `${p.codigo} · ${p.fase}`,
+    colunasExtra: [
+        { rotulo: "Código", valor: (p) => `<span class="codigo">${esc(p.codigo)}</span>` },
+        { rotulo: "Fase", valor: (p) => esc(p.fase) },
+        { rotulo: "Execução", valor: (p) => `${p.execucao}%` },
+        {
+            rotulo: "Valor global",
+            valor: (p) => {
+                const d = descompassoProjeto(estado, p.id);
+                return `${moedaCurta(p.valorGlobal)}${d && d.noPpa > 0 ? `<div class="fs-12">${moedaCurta(d.noPpa)} refletidos no PPA</div>` : ""}`;
+            },
+        },
+    ],
+    aoMudar: (ids) => {
+        const salvos = new Set(projetosDaEntrega(estado, id).map((v) => v.id));
+        projetosPendentes.clear();
+        for (const p of new Set([...ids, ...salvos])) if (ids.includes(p) !== salvos.has(p)) projetosPendentes.add(p);
+        avisarSalvo();
+        render();
+    },
+});
+
 /* ---------- unidades de medida (cadastro reaproveitável) ---------- */
 const unidadesDaEntrega = () => atual()?.unidades ?? [];
 const comMeta = () => unidadesDaEntrega().filter((u) => u.meta);
@@ -118,6 +165,31 @@ const catalogoUnidades = catalogo({
         render();
     },
 });
+
+/*
+ * O nome da Subentrega é escolhido no cadastro, ou cadastrado ali mesmo quando não existe. Cada linha tem o seu campo
+ * de busca, e a instância sobrevive ao redesenho, que é o que mantém os eventos dela ligados.
+ */
+const catalogosDeSubentrega = [];
+function catalogoDaSubentrega(i) {
+    return (catalogosDeSubentrega[i] ??= catalogo({
+        colecao: "subentregasCadastro",
+        singular: "Subentrega",
+        plural: "Subentregas",
+        artigo: "a",
+        prefixo: `sub${i}`,
+        unico: true,
+        comoCampo: true,
+        campos: [],
+        aoCriar: () => ({ ppaId: "" }),
+        aoMudar: (ids) => {
+            const lista = [...(atual().subentregas ?? [])];
+            lista[i] = { ...lista[i], nome: estado.subentregasCadastro.find((x) => x.id === ids[0])?.nome ?? "" };
+            alterar({ subentregas: lista });
+            avisarSalvo();
+        },
+    }));
+}
 
 /** Grava as unidades e espelha a primeira com meta na meta principal da Entrega (lista, pendências e somas). */
 function gravarUnidades(lista) {
@@ -391,7 +463,11 @@ function render() {
                     <tbody>${(e.subentregas ?? [])
                         .map(
                             (x, i) => `<tr>
-                        <td><input class="form-control form-control-sm" data-sub="${i}" data-campo="nome" value="${esc(x.nome)}" placeholder="Ex.: CEPI Setor Norte – Águas Lindas"${dis} /></td>
+                        ${
+                            editavel
+                                ? `<td class="celula-catalogo">${catalogoDaSubentrega(i).html(estado.subentregasCadastro.filter((c) => c.nome === x.nome).slice(0, 1).map((c) => c.id))}</td>`
+                                : `<td><input class="form-control form-control-sm" value="${esc(x.nome)}" disabled /></td>`
+                        }
                         <td><select class="form-select form-select-sm" data-sub="${i}" data-campo="municipio"${dis}>${opcoes(MUNICIPIOS.map((m) => m.nome), x.municipio)}</select>
                             <div class="fs-xxs text-muted">${esc(regiaoDoMunicipio(x.municipio) || "região automática")}</div></td>
                         <td><select class="form-select form-select-sm" style="min-width:6rem" data-sub="${i}" data-campo="ano"${dis}>${opcoes(ANOS.map(String), String(x.ano ?? ""))}</select></td>
@@ -515,23 +591,7 @@ function render() {
                 ${
                     disponiveis.length === 0
                         ? '<p class="fs-12 text-muted mb-0">Nenhum Projeto do seu órgão no GOMAP.</p>'
-                        : disponiveis
-                              .map((p) => {
-                                  const vinculado = projetos.some((v) => v.id === p.id) !== projetosPendentes.has(p.id);
-                                  const d = vinculado ? descompassoProjeto(estado, p.id) : null;
-                                  return `
-                <div class="form-check border-bottom py-2">
-                    <input class="form-check-input" type="checkbox" id="p-${p.id}" data-projeto="${p.id}" ${vinculado ? "checked" : ""}${dis} />
-                    <label class="form-check-label w-100" for="p-${p.id}">
-                        <span class="codigo">${esc(p.codigo)}</span> ${esc(p.nome)}
-                        <div class="fs-12 text-muted">
-                            ${esc(p.fase)} · execução ${p.execucao}% · valor global ${moedaCurta(p.valorGlobal)}
-                            ${d && d.noPpa > 0 ? ` · ${moedaCurta(d.noPpa)} refletidos no PPA` : ""}
-                        </div>
-                    </label>
-                </div>`;
-                              })
-                              .join("")
+                        : catalogoProjetos.html(projetosEscolhidos(), { leitura: !editavel })
                 }`
             )}
 
@@ -652,7 +712,12 @@ function render() {
         </div>
         <div class="col-12">${historicoDaEntrega(estado, e.id)}</div>
     </div>`;
-    if (editavel) catalogoUnidades.ligar(document.getElementById("conteudo"));
+    if (editavel) {
+        catalogoProjetos.ligar(document.getElementById("conteudo"));
+        const escopo = document.getElementById("conteudo");
+        catalogoUnidades.ligar(escopo);
+        (atual().subentregas ?? []).forEach((_, i) => catalogoDaSubentrega(i).ligar(escopo));
+    }
 }
 
 /* ---------- eventos ---------- */
@@ -814,12 +879,6 @@ document.addEventListener("change", (e) => {
 
     if (e.target.name === "gomap") {
         alterar({ gomap: e.target.value });
-        avisarSalvo();
-        return render();
-    }
-
-    if (e.target.dataset.projeto) {
-        alternar(projetosPendentes, e.target.dataset.projeto);
         avisarSalvo();
         return render();
     }

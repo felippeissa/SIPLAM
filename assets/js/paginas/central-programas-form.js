@@ -182,6 +182,8 @@ export function montarFormularioPrograma({ novo }) {
     }
 
     const edicao = novo ? vazio() : structuredClone(original);
+    // O Programa novo já vem com o próximo número, que a pessoa pode trocar.
+    if (novo) edicao.codigo = proximoCodigo();
 
     function vazio() {
         return {
@@ -207,7 +209,7 @@ export function montarFormularioPrograma({ novo }) {
         };
     }
 
-    /** O próximo código do plano: o maior que existe, mais um. Quem cadastra não o escolhe. */
+    /** O próximo código: o maior que existe, mais um. É a sugestão do campo Código. */
     function proximoCodigo() {
         const maior = estado.programas.reduce((m, p) => Math.max(m, Number(p.codigo) || 0), 0);
         return String(maior + 1);
@@ -282,6 +284,7 @@ export function montarFormularioPrograma({ novo }) {
         const problema = (estado.problemas ?? []).find((p) => p.id === problemaId);
 
         Object.assign(edicao, {
+            codigo: v("f-codigo").trim(),
             nome: v("f-nome").trim(),
             ...vinculoEstrategico(catalogoEixo.ler()[0] ?? "", catalogoObjetivo.ler()[0] ?? ""),
             descricao: v("f-descricao").trim(),
@@ -322,9 +325,10 @@ export function montarFormularioPrograma({ novo }) {
     function corpo() {
         return `
         <div class="row g-3">
+            <div class="col-md-2">${campoTexto("f-codigo", "Código do programa", edicao.codigo, { obrigatorio: true })}</div>
             <div class="col-md-4">${campoTexto("f-nome", "Nome do programa", edicao.nome, { obrigatorio: true })}</div>
             <div class="col-md-2">${campoDeIcone(edicao.icone, leitura)}</div>
-            <div class="col-md-4">${campoDeMarcadores(edicao.marcadorIds, estado, leitura)}</div>
+            <div class="col-md-2">${campoDeMarcadores(edicao.marcadorIds, estado, leitura)}</div>
             <div class="col-md-2">
                 <div class="mb-3">
                     <label class="form-label" for="f-status">Status <span class="text-danger">*</span></label>
@@ -419,6 +423,11 @@ export function montarFormularioPrograma({ novo }) {
         const falta = faltaParaOperar({ problemaId: edicao.problemaId, indicadorIds: edicao.indicadorIds });
 
         const ok = validar(escopo, [
+            {
+                campo: "f-codigo",
+                valido: !!edicao.codigo && !estado.programas.some((p) => p.id !== edicao.id && p.ppaId === edicao.ppaId && String(p.codigo) === edicao.codigo),
+                mensagem: edicao.codigo ? "Já existe um Programa com este código neste plano." : "Informe o código do Programa.",
+            },
             { campo: "f-nome", valido: !!edicao.nome, mensagem: "Informe o nome do Programa." },
             { campo: "f-status", valido: !!edicao.disponibilizacao, mensagem: "Escolha o status." },
             { campo: "f-descricao", valido: !!edicao.descricao, mensagem: "Descreva o Programa." },
@@ -433,7 +442,6 @@ export function montarFormularioPrograma({ novo }) {
         if (!novo && !(await confirmarSalvarEdicao())) return;
 
         if (novo) {
-            edicao.codigo = proximoCodigo();
             addPrograma(edicao);
         } else {
             updPrograma(edicao.id, edicao);

@@ -1,3 +1,4 @@
+import { INICIATIVAS_1044, idDaAcao1044 } from "./ppa-igualdade.js";
 import { anosCorrentes } from "./anos.js";
 
 const ORGAOS = [
@@ -298,7 +299,11 @@ const ACOES = [
   { id: "2080", codigo: "2080", nome: "Aquisi\xE7\xE3o de equipamentos hospitalares", orgao: "Secretaria de Sa\xFAde", situacao: "Ativa" },
   { id: "2090", codigo: "2090", nome: "Aten\xE7\xE3o especializada ambulatorial", orgao: "Secretaria de Sa\xFAde", situacao: "Ativa" },
   { id: "2410", codigo: "2410", nome: "Expans\xE3o de vagas em creche", orgao: "Secretaria de Educa\xE7\xE3o", situacao: "Ativa" },
-  { id: "2510", codigo: "2510", nome: "Obras de hospitais regionais", orgao: "Secretaria de Infraestrutura", situacao: "Ativa" }
+  { id: "2510", codigo: "2510", nome: "Obras de hospitais regionais", orgao: "Secretaria de Infraestrutura", situacao: "Ativa" },
+  // Programa 1044: uma Ação por produto do PL, reservada à Entrega dele.
+  ...INICIATIVAS_1044.flatMap((i) =>
+    i.produtos.map(([codigo, nome]) => ({ id: idDaAcao1044(codigo), codigo, nome, orgao: i.orgao, situacao: "Ativa", reservada: true }))
+  )
 ];
 const PROJETOS = [
   {
@@ -422,6 +427,21 @@ const parcelas = (acaoId, fonte, classificacao, vals) => ANOS.flatMap((ano) => {
   });
 });
 const IPOFS = [
+  ...INICIATIVAS_1044.flatMap((i) =>
+    i.produtos.map(([codigo, nome, , , , total]) => {
+      const porAnoDoPlano = Math.round(total / ANOS.length);
+      const valores = porAno(ANOS.map((_, n) => (n === ANOS.length - 1 ? total - porAnoDoPlano * n : porAnoDoPlano)));
+      return {
+        id: `ip-1044-${codigo}`,
+        codigo: `IPOF 1044.${codigo}`,
+        nome,
+        orgao: i.orgao,
+        situacao: "Ativo",
+        projetoId: null,
+        parcelas: parcelas(idDaAcao1044(codigo), "Tesouro Estadual", "3390.48 \u2014 Aux\xEDlio financeiro", valores)
+      };
+    })
+  ),
   {
     id: "ip-3120-a",
     codigo: "IPOF 2028.0011",

@@ -19,6 +19,7 @@ import { anosDoPlano } from "./anos.js";
 import { iconeDeExemplo } from "../icone-programa.js";
 import { PPAS, DESCRICOES_EIXO, DESCRICOES_OBJETIVO, SUBCAUSAS, CAUSAS, INDICADORES } from "./exemplos.js";
 import { ESTRUTURA_REAL, PROGRAMAS_PPA } from "./programas-ppa.js";
+import { preencherProgramasDeExemplo } from "./exemplos-programas.js";
 
 /**
  * Situações do PPA. Não é uma fila reta: a submissão se bifurca.
@@ -564,6 +565,13 @@ function carregar() {
     for (const colecao of ["diagnosticos", "problemas", "causas", "indicadores", "subcausas", "populacoes"]) {
         if (!base[colecao]) base[colecao] = [];
     }
+    // Cadastro de Subentregas: nasce dos nomes já usados nas Entregas, e o campo de busca acrescenta os novos.
+    base.subentregasCadastro ??= [];
+    for (const nome of new Set((base.entregas ?? []).flatMap((e) => (e.subentregas ?? []).map((s) => s.nome)).filter(Boolean))) {
+        if (base.subentregasCadastro.some((x) => x.nome === nome)) continue;
+        base.subentregasCadastro.push({ id: `sub-${base.subentregasCadastro.length + 1}-${uid()}`, nome, ppaId: "" });
+    }
+
     // A causa deixou de pendurar no problema; estado gravado nessa forma é
     // refeito do seed. O subproblema, esse não voltou.
     delete base.subproblemas;
@@ -677,6 +685,7 @@ function carregar() {
     repovoarIniciativas(base);
     garantirIndicadoresPorPlano(base);
     garantirCausasEPopulacoesPorPlano(base);
+    preencherProgramasDeExemplo(base);
     // Usuário de exemplo do perfil Analista central (14/12/2026), para entrar no protótipo com ele.
     if (!(base.usuarios ?? []).some((u) => (u.perfis ?? []).includes("analista-central"))) {
         base.usuarios.push({ id: "us-analista", nome: "Renata Alves", cpf: "412.386.570-04", email: "renata.alves@exemplo.go", login: "renata.alves", orgao: "", perfis: ["analista-central"], situacao: "aprovado", criadoEm: "14/12/2026", decididoEm: "14/12/2026", decididoPor: "João Peixoto" });
@@ -1596,7 +1605,7 @@ export function enviar(id) {
     const aprovados = Object.entries(ini.avaliacao ?? {}).filter(([, a]) => a.decisao === "ok");
     const mantidos = aprovados.length ? Object.fromEntries(aprovados) : null;
     const de = ini.status;
-    Object.assign(ini, { status: "enviada", enviadoEm: hoje(), atualizadoEm: hoje(), versao, justificativaDevolucao: "", avaliacao: mantidos, avaliacaoRascunho: null });
+    Object.assign(ini, { status: "enviada", enviadoEm: hoje(), atualizadoEm: hoje(), versao, justificativaDevolucao: "", avaliacao: mantidos, avaliacaoRascunho: null, aprovacaoSetorial: null, aprovacaoCentral: null, devolvidaPor: null });
     registrarEvento(id, estado.orgaoAtual, `Iniciativa enviada para análise (versão ${versao})`);
     registrarTransicao(ini, de, ini.status, "setorial");
     gravar();
@@ -1713,6 +1722,7 @@ export function reavaliarIniciativa(id, justificativa = "") {
         avaliacaoRascunho: null,
         justificativaDevolucao: "",
         justificativaReavaliacao: justificativa,
+        aprovacaoCentral: null,
     });
     registrarEvento(id, estado.analista, `Reavaliação iniciada pela Área Central: a Iniciativa validada voltou para revisão. Justificativa: ${justificativa}`);
     registrarTransicao(ini, de, ini.status, "central", justificativa);
@@ -1751,6 +1761,52 @@ export function validar(id) {
     Object.assign(ini, { status: "validada", analista: estado.analista, atualizadoEm: hoje() });
     registrarEvento(id, estado.analista, "Iniciativa validada");
     registrarTransicao(ini, de, ini.status, "central");
+    gravar();
+}
+
+/* ---------- Alta gestão ---------- */
+
+/** Os dois portões do fluxo: a setorial libera o que o órgão enviou; a central fecha o que a análise validou. */
+export const PORTOES = {
+    setorial: { campo: "aprovacaoSetorial", nome: "Alta gestão setorial", status: "enviada" },
+    central: { campo: "aprovacaoCentral", nome: "Alta gestão central", status: "validada" },
+};
+
+export function aguardaAltaGestao(ini, lado) {
+    const portao = PORTOES[lado];
+    return ini.status === portao.status && !ini[portao.campo];
+}
+
+/** Aprovar não muda o status: registra quem liberou e quando. */
+export function aprovarPelaAltaGestao(id, lado) {
+    const ini = estado.iniciativas.find((i) => i.id === id);
+    if (!ini || !aguardaAltaGestao(ini, lado)) return;
+    const { campo, nome } = PORTOES[lado];
+    Object.assign(ini, { [campo]: { em: hoje() }, atualizadoEm: hoje() });
+    registrarEvento(id, nome, `Iniciativa aprovada pela ${nome}`);
+    registrarTransicao(ini, ini.status, ini.status, lado, `Aprovada pela ${nome}`);
+    gravar();
+}
+
+/** Reprovar devolve a Iniciativa ao órgão, com todos os campos abertos para ajuste. */
+export function reprovarPelaAltaGestao(id, lado, justificativa) {
+    const ini = estado.iniciativas.find((i) => i.id === id);
+    if (!ini || !aguardaAltaGestao(ini, lado)) return;
+    const { nome } = PORTOES[lado];
+    const de = ini.status;
+    Object.assign(ini, {
+        status: "devolvida",
+        devolvidaPor: nome,
+        justificativaDevolucao: justificativa,
+        avaliacaoAnterior: ini.avaliacao ?? null,
+        avaliacao: null,
+        avaliacaoRascunho: null,
+        aprovacaoSetorial: null,
+        aprovacaoCentral: null,
+        atualizadoEm: hoje(),
+    });
+    registrarEvento(id, nome, `Iniciativa reprovada pela ${nome}. Justificativa: ${justificativa}`);
+    registrarTransicao(ini, de, ini.status, lado, justificativa);
     gravar();
 }
 
