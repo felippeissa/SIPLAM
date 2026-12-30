@@ -788,7 +788,7 @@ export function montarShell() {
     instalarTema();
     instalarTrocaDePlano(estado);
     instalarBusca(estado, visao);
-    instalarNotificacoes(estado, visao);
+    instalarNotificacoes(estado, visao, perfilDaSessao(), url);
     instalarAtena(estado);
     instalarChat(estado);
     // O aviso de uma ação que terminou na tela anterior (salvou e voltou, excluiu e voltou).
@@ -807,6 +807,7 @@ export function montarShell() {
  * não lista — as consultas transversais e as fichas de um registro.
  */
 const TRILHAS = {
+    "notificacoes.html": { rotulo: "Notificações" },
     "central-ipofs.html": { rotulo: "IPOFs" },
     "central-projetos.html": { rotulo: "Projetos GOMAP" },
     // Fichas de um registro. O rótulo aqui é só o que aparece quando a ficha

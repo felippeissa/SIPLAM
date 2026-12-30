@@ -42,7 +42,7 @@ function paraCentral(estado) {
             tom: "alerta",
             icone: "ti-alert-triangle",
             texto: `O Programa <strong>${esc(p.nome)}</strong> não tem causas cadastradas — nenhum órgão consegue concluir uma Iniciativa nele.`,
-            href: "central-programas.html",
+            href: `programa.html?id=${p.id}`,
             quando: null,
         });
     }
@@ -91,17 +91,48 @@ function paraSetorial(estado) {
     return itens;
 }
 
-export function instalarNotificacoes(estado, visao) {
-    const itens = visao === "central" ? paraCentral(estado) : paraSetorial(estado);
-    const exigemAcao = itens.filter((i) => i.tom === "alerta" || i.tom === "info").length;
+export const TOM_COR = { alerta: "warning", info: "info", ok: "success", neutro: "secondary" };
 
-    const TOM_COR = { alerta: "warning", info: "info", ok: "success", neutro: "secondary" };
+/** O que já foi visto fica guardado por perfil: o que um leu não some do aviso do outro. */
+const CHAVE_VISTAS = "siplam.notificacoes.vistas";
+const lerVistas = () => JSON.parse(localStorage.getItem(CHAVE_VISTAS) ?? "{}");
+
+export function marcarComoVistas(perfil, ids) {
+    const todas = lerVistas();
+    todas[perfil] = [...new Set([...(todas[perfil] ?? []), ...ids])];
+    localStorage.setItem(CHAVE_VISTAS, JSON.stringify(todas));
+}
+
+export function listarNotificacoes(estado, visao, perfil) {
+    const vistas = new Set(lerVistas()[perfil] ?? []);
+    const itens = visao === "central" ? paraCentral(estado) : paraSetorial(estado);
+    return itens.map((i) => {
+        // Se a situação do registro muda, o aviso muda junto e volta a ser novo.
+        const id = `${i.href}|${i.tom}|${i.quando ?? ""}`;
+        return { ...i, id, vista: vistas.has(id) };
+    });
+}
+
+/** O número sobre o sino conta só o que exige ação e ainda não foi visto. */
+export function atualizarContador(itens) {
+    const badge = document.getElementById("conta-notificacoes");
+    if (!badge) return;
+    const n = itens.filter((i) => !i.vista && (i.tom === "alerta" || i.tom === "info")).length;
+    badge.textContent = n;
+    badge.classList.toggle("d-none", n === 0);
+}
+
+export function instalarNotificacoes(estado, visao, perfil, url) {
+    const botao = document.getElementById("abrir-notificacoes");
+    if (!botao) return;
+
+    const itens = listarNotificacoes(estado, visao, perfil);
 
     const lista = itens.length
         ? itens
               .map(
                   (i) => `
-        <a href="${i.href}" class="dropdown-item py-2 d-flex gap-2 align-items-start text-wrap" style="max-width:24rem">
+        <a href="${url(i.href)}" data-notificacao="${esc(i.id)}" class="dropdown-item py-2 d-flex gap-2 align-items-start text-wrap${i.vista ? " opacity-75" : ""}" style="max-width:24rem">
             <i class="ti ${i.icone} text-${TOM_COR[i.tom]} mt-1"></i>
             <span>
                 <span class="fs-13">${i.texto}</span>
@@ -112,9 +143,6 @@ export function instalarNotificacoes(estado, visao) {
               .join("")
         : '<span class="dropdown-item-text fs-13 text-muted py-3">Nada exige sua atenção agora.</span>';
 
-    const botao = document.getElementById("abrir-notificacoes");
-    if (!botao) return;
-
     // O botão vira o gatilho do dropdown, montado ao lado dele.
     botao.setAttribute("data-bs-toggle", "dropdown");
     botao.parentElement.classList.add("dropdown");
@@ -124,15 +152,15 @@ export function instalarNotificacoes(estado, visao) {
     <div class="dropdown-menu dropdown-menu-end" style="min-width:22rem">
         <div class="dropdown-header noti-title d-flex justify-content-between align-items-center">
             <h6 class="m-0">Notificações</h6>
-            <span class="fs-12 text-muted">${itens.length}</span>
+            <a href="${url("notificacoes.html")}" class="fs-12">Ver tudo</a>
         </div>
         <div style="max-height:60vh;overflow-y:auto">${lista}</div>
     </div>`
     );
 
-    const badge = document.getElementById("conta-notificacoes");
-    if (badge) {
-        badge.textContent = exigemAcao;
-        badge.classList.toggle("d-none", exigemAcao === 0);
-    }
+    botao.parentElement.querySelectorAll("[data-notificacao]").forEach((a) =>
+        a.addEventListener("click", () => marcarComoVistas(perfil, [a.dataset.notificacao]))
+    );
+
+    atualizarContador(itens);
 }
