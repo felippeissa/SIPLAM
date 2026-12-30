@@ -501,7 +501,8 @@ function menuDoPerfil(visao) {
     return menu;
 }
 
-// Os itens do menu levam uma bolinha, e não um ícone: o sistema de destino não permite ícones ali.
+// Só o primeiro nível do menu leva ícone; tudo que está dentro dele leva uma bolinha.
+const icone = (item) => `<span class="menu-icon"><i class="ti ${item.icone}"></i></span>`;
 const MARCADOR = '<span class="menu-icon"><span class="menu-ponto"></span></span>';
 
 /**
@@ -547,7 +548,7 @@ function modulo(item, atual) {
     return `
             <li class="side-nav-item">
                 <a data-bs-toggle="collapse" href="#${id}" aria-expanded="true" aria-controls="${id}" class="side-nav-link">
-                    ${MARCADOR}
+                    ${icone(item)}
                     <span class="menu-text">${item.modulo}</span>
                     <span class="menu-arrow"></span>
                 </a>
@@ -592,7 +593,7 @@ function secaoDoMenu(item, atual) {
     return `
             <li class="side-nav-item">
                 <a data-bs-toggle="collapse" href="#${id}" aria-expanded="${aberto}" aria-controls="${id}" class="side-nav-link${aberto ? "" : " collapsed"}">
-                    ${MARCADOR}
+                    ${icone(item)}
                     <span class="menu-text">${item.secao}</span>
                     <span class="menu-arrow"></span>
                 </a>
@@ -652,7 +653,7 @@ function sidenav(visao) {
             return `
             <li class="side-nav-item">
                 <a href="${url(item.href)}" class="side-nav-link${ativo}">
-                    ${MARCADOR}
+                    ${icone(item)}
                     <span class="menu-text">${item.rotulo}</span>
                 </a>
             </li>`;
